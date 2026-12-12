@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI20K — Ôn thi Cohort 5 (L3–L4)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]});"></script>
+<link rel="stylesheet" href="css/style.css?v=20261213b">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-logo">AI</span>
+      <div>
+        <div class="brand-name">AI20K Ôn thi</div>
+        <div class="brand-sub">Cohort 5 · L3–L4 · Phase 1</div>
+      </div>
+    </div>
+    <nav class="nav" id="main-nav">
+      <button class="nav-btn active" data-view="dashboard">📊 Tổng quan</button>
+      <button class="nav-btn" data-view="kb">📚 Kiến thức</button>
+      <button class="nav-btn" data-view="practice">✏️ Luyện tập</button>
+      <button class="nav-btn" data-view="exam">⏱️ Thi thử</button>
+      <button class="nav-btn" data-view="review">🔁 Ôn lại</button>
+    </nav>
+  </div>
+</header>
+
+<div id="loading" class="loading-overlay">
+  <div class="spinner"></div>
+  <div>Đang tải ngân hàng câu hỏi…</div>
+</div>
+
+<main id="app" class="container"></main>
+
+<footer class="footer">
+  Nguồn: slide Phase 1 (Day 1–15, trừ Track 4) · 452 câu hỏi · Chỉ dùng text-layer extraction, không OCR/vision
+</footer>
+
+<script src="js/app.js?v=20261213b"></script>
+</body>
+</html>
