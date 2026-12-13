@@ -18,7 +18,8 @@
    "Training pipeline LLM",
    "Vibe Coding"
   ],
-  "count": 21
+  "count": 21,
+  "track": "p1"
  },
  {
   "lesson": "Day 2 — Xác định Bài toán cho AI",
@@ -39,7 +40,8 @@
    "UX + HITL",
    "Workflow patterns"
   ],
-  "count": 23
+  "count": 23,
+  "track": "p1"
  },
  {
   "lesson": "Day 3 — Prompt Engineering & Tool Calling",
@@ -65,7 +67,8 @@
    "Tool loop safeguard",
    "tool_choice"
   ],
-  "count": 23
+  "count": 23,
+  "track": "p1"
  },
  {
   "lesson": "Day 4 — ReAct Agent",
@@ -93,7 +96,8 @@
    "System prompt ReAct",
    "Trace bug analysis"
   ],
-  "count": 24
+  "count": 24,
+  "track": "p1"
  },
  {
   "lesson": "Day 5 — AI Product Thinking & Requirements",
@@ -119,7 +123,8 @@
    "UX 4 paths",
    "Uncertainty"
   ],
-  "count": 23
+  "count": 23,
+  "track": "p1"
  },
  {
   "lesson": "Day 6 — Data Engineering cho Agent",
@@ -154,7 +159,8 @@
    "Storage ladder",
    "Unicode NFC"
   ],
-  "count": 32
+  "count": 32,
+  "track": "p1"
  },
  {
   "lesson": "Day 7 — Embedding & Vector Store",
@@ -183,7 +189,8 @@
    "Vector store record",
    "Điểm cosine"
   ],
-  "count": 25
+  "count": 25,
+  "track": "p1"
  },
  {
   "lesson": "Day 8 — RAG: Truy Xuất & Sinh Câu Trả Lời",
@@ -231,7 +238,8 @@
    "Điểm mù vector search",
    "Định nghĩa RAG"
   ],
-  "count": 43
+  "count": 43,
+  "track": "p1"
  },
  {
   "lesson": "Day 9 — Multi-Agent, MCP & A2A",
@@ -277,7 +285,8 @@
    "Trace loop",
    "Worker tốt"
   ],
-  "count": 40
+  "count": 40,
+  "track": "p1"
  },
  {
   "lesson": "Day 10 — Data Pipeline & Data Observability",
@@ -313,7 +322,8 @@
    "Triệu chứng theo tầng",
    "Volume anomaly"
   ],
-  "count": 30
+  "count": 30,
+  "track": "p1"
  },
  {
   "lesson": "Day 11 — Guardrails & AI Safety",
@@ -352,7 +362,8 @@
    "Thiết kế guardrails 3 tầng",
    "Thuật ngữ safety"
   ],
-  "count": 33
+  "count": 33,
+  "track": "p1"
  },
  {
   "lesson": "Day 12 — Hạ Tầng Cloud & Deployment",
@@ -362,7 +373,8 @@
    "Deployment & Docker",
    "Scaling & Reliability"
   ],
-  "count": 21
+  "count": 21,
+  "track": "p1"
  },
  {
   "lesson": "Day 13 — Monitoring, Logging & Observability",
@@ -415,7 +427,8 @@
    "Trace & span",
    "User-centric metrics"
   ],
-  "count": 47
+  "count": 47,
+  "track": "p1"
  },
  {
   "lesson": "Day 14 — AI Evaluation & Benchmarking",
@@ -475,7 +488,8 @@
    "VinHomes case",
    "Đọc RAGAS scores"
   ],
-  "count": 55
+  "count": 55,
+  "track": "p1"
  },
  {
   "lesson": "Day 15 — Retrospective & Track Decision",
@@ -493,6 +507,210 @@
    "Track Decision",
    "Vai trò mới"
   ],
-  "count": 12
+  "count": 12,
+  "track": "p1"
+ },
+ {
+  "lesson": "Track 4 · Day 16 — Neural Network Foundation",
+  "topics": [
+   "Accuracy vs loss",
+   "AdamW",
+   "Autograd",
+   "Backprop",
+   "Chain rule & vanishing",
+   "Chẩn đoán",
+   "Chọn loss",
+   "Focal loss",
+   "Gradient descent",
+   "Học là tối ưu hoá",
+   "Loss bước 0",
+   "Lịch LR",
+   "Optimizer",
+   "Perception trong robot",
+   "Phi tuyến",
+   "Regularization",
+   "Softmax"
+  ],
+  "count": 23,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 17 — Kiến trúc mạng",
+  "topics": [
+   "Attention",
+   "Báo cáo kiến trúc",
+   "Chọn kiến trúc",
+   "Diffusion",
+   "Inductive bias",
+   "Residual",
+   "State space",
+   "Tích chập",
+   "Vanishing",
+   "Vanishing theo thời gian"
+  ],
+  "count": 11,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 18 — 2D Perception",
+  "topics": [
+   "Chọn model",
+   "Dense detection",
+   "Dense prediction",
+   "Faster R-CNN",
+   "Focal loss",
+   "Keypoint",
+   "Kiến trúc detector",
+   "NMS",
+   "Output động",
+   "SAM",
+   "Sáu kiểu đầu ra",
+   "Two-stage vs anchor",
+   "Tự gán nhãn",
+   "Đo detection"
+  ],
+  "count": 15,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 19 — Data-Centric AI",
+  "topics": [
+   "A/B dữ liệu",
+   "Active learning",
+   "Chất lượng nhãn",
+   "Data-centric vs model-centric",
+   "Gán nhãn",
+   "Khép vòng",
+   "Kiểm A/B",
+   "Leakage",
+   "Thiết kế tập",
+   "Thu thập",
+   "Tăng cường"
+  ],
+  "count": 11,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 20 — Model Training & Optimization",
+  "topics": [
+   "Batch & epoch",
+   "Calibration",
+   "Chẩn đoán run",
+   "FLOPs vs ms",
+   "Nhãn sai",
+   "Optimizer auto",
+   "Pseudo-label",
+   "Quy trình train",
+   "So sánh trung thực",
+   "Triển khai INT8",
+   "Tune hyperparameter",
+   "Ít nhãn: LP-FT",
+   "Điểm xuất phát"
+  ],
+  "count": 14,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 21 — Cảm biến, Hệ Toạ Độ & Thời Gian",
+  "topics": [
+   "Biến dạng",
+   "Chiếu pinhole",
+   "Chẩn đoán hai triệu chứng",
+   "Cảm biến",
+   "Deskew",
+   "Extrinsics",
+   "IMU trôi",
+   "Ma trận xoay",
+   "Nối chuỗi khung",
+   "Độ trễ"
+  ],
+  "count": 11,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 22 — 3D Perception",
+  "topics": [
+   "2D vs 3D",
+   "3D detection pipeline",
+   "Alpamayo",
+   "Chọn biểu diễn",
+   "Depth",
+   "LSS",
+   "Occupancy",
+   "Pixel + depth → 3D",
+   "RoboBEV",
+   "Ứng dụng khác nhau"
+  ],
+  "count": 10,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 23 — State Estimation & Tracking",
+  "topics": [
+   "Bayes filter",
+   "Detector vs tracker",
+   "Gaussian",
+   "Kalman gain",
+   "Liên kết",
+   "Metric tracking",
+   "Mô hình chuyển động",
+   "NIS gating",
+   "Quản lý track",
+   "SORT vs DeepSORT",
+   "Thiết kế tracker",
+   "Tuning σa"
+  ],
+  "count": 12,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 24 — Sensor Fusion & Motion Prediction",
+  "topics": [
+   "ADE/FDE",
+   "Chẩn đoán lỗi",
+   "Chọn bộ lọc",
+   "Chọn fusion",
+   "Dự đoán học",
+   "Mức trộn",
+   "Radar",
+   "Vì sao fusion",
+   "Đa kịch bản",
+   "Đồng bộ thời gian"
+  ],
+  "count": 11,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 25 — Kinematics, Planning & Control",
+  "topics": [
+   "A* vs Dijkstra",
+   "Ba nhịp",
+   "Chẩn đoán PID",
+   "Chọn planner",
+   "IK tay máy",
+   "PID",
+   "Quintic & jerk",
+   "Stanley",
+   "Động học bicycle"
+  ],
+  "count": 9,
+  "track": "t4"
+ },
+ {
+  "lesson": "Track 4 · Day 26 — VLM & VLA",
+  "topics": [
+   "Ba lỗi dữ liệu demo",
+   "Ba nhịp",
+   "Bốn khối",
+   "Chia dữ liệu",
+   "Grounding",
+   "Người cầm lái",
+   "Phép thử ảnh đen",
+   "VLM cấu trúc",
+   "VLM vs VLA",
+   "Độ bất định + guard"
+  ],
+  "count": 10,
+  "track": "t4"
  }
 ]

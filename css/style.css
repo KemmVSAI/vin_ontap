@@ -197,6 +197,12 @@ h4 { font-size: 14px; }
 .lc-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .qnav.has-flag::after { content: ''; position: absolute; top: 3px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 
+/* ---------- Track tabs ---------- */
+.track-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.track-tab { border: 1.5px solid var(--line-strong); background: #fff; color: var(--ink-soft); padding: 8px 16px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; transition: .15s; }
+.track-tab:hover { border-color: var(--primary); color: var(--primary); }
+.track-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 2px 8px rgba(67,83,255,.3); }
+
 /* ---------- Empty & error states ---------- */
 .empty { text-align: center; padding: 48px 20px; color: var(--ink-soft); }
 .empty .icon { font-size: 42px; margin-bottom: 10px; }

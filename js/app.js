@@ -79,7 +79,7 @@ function perLessonOf(ids, isCorrect) {
 /* ---------- Data loading ---------- */
 /* Bump DATA_VER (cùng với ?v= ở index.html) khi đổi questions/kb để trình duyệt
    không dùng bản cache cũ. */
-const DATA_VER = '20261213b';
+const DATA_VER = '20261214a';
 const durl = f => `${f}?v=${DATA_VER}`;
 
 async function loadData() {
@@ -87,7 +87,7 @@ async function loadData() {
   if (!qRes.ok || !iRes.ok) throw new Error('Không tải được dữ liệu câu hỏi (questions.json / index.json)');
   state.questions = await qRes.json();
   state.index = await iRes.json();
-  const kbFiles = ['kb_days01-04', 'kb_days05-07', 'kb_days08-09', 'kb_days10-15'];
+  const kbFiles = ['kb_days01-04', 'kb_days05-07', 'kb_days08-09', 'kb_days10-15', 'kb_track4'];
   const kbResults = await Promise.all(kbFiles.map(f => fetch(durl(`data/kb/${f}.json`)).then(r => r.ok ? r.json() : [])));
   state.kb = kbResults.flat();
 }
@@ -302,24 +302,25 @@ function clearPracticeRecord(lesson) {
   store.set(PS_KEY, all);
 }
 
-function lessonPracticeRows() {
-  return state.index.map(i => {
-    const qs = state.questions.filter(q => q.lesson === i.lesson);
-    const rec = loadPracticeRecord(i.lesson);
-    const answers = rec ? rec.answers : {};
-    const done = Object.keys(answers).length;
-    const correct = qs.filter(q => answers[q.id] === q.correct_answer).length;
-    const isDone = qs.length > 0 && done >= qs.length;
-    const pct = qs.length ? Math.round(100 * done / qs.length) : 0;
-    return { lesson: i.lesson, count: qs.length, done, correct, pct, isDone, ts: rec ? rec.ts : 0 };
-  });
+function lessonPracticeRows(trackFilter) {
+  return state.index
+    .filter(i => !trackFilter || trackFilter === 'all' || i.track === trackFilter)
+    .map(i => {
+      const qs = state.questions.filter(q => q.lesson === i.lesson);
+      const rec = loadPracticeRecord(i.lesson);
+      const answers = rec ? rec.answers : {};
+      const done = Object.keys(answers).length;
+      const correct = qs.filter(q => answers[q.id] === q.correct_answer).length;
+      const isDone = qs.length > 0 && done >= qs.length;
+      const pct = qs.length ? Math.round(100 * done / qs.length) : 0;
+      return { lesson: i.lesson, count: qs.length, done, correct, pct, isDone, ts: rec ? rec.ts : 0, track: i.track || 'p1' };
+    });
 }
 
 function renderPracticeSetup() {
-  const rows = lessonPracticeRows();
+  const currentTrack = state.practiceTrack || 'all';
+  const rows = lessonPracticeRows(currentTrack);
   const inProg = rows.filter(r => r.done > 0 && !r.isDone).sort((a, b) => b.ts - a.ts);
-  const totalDone = rows.reduce((s, r) => s + r.done, 0);
-  const totalCorrect = rows.reduce((s, r) => s + r.correct, 0);
 
   const rowsHtml = rows.map(r => {
     let chip, btns;
@@ -353,6 +354,11 @@ function renderPracticeSetup() {
     <div class="section">
       <h1>Luyện tập</h1>
       <div class="muted">Chọn một bài học — phiên làm bài gồm <b>tất cả</b> câu hỏi của bài đó, tiến độ được lưu tự động theo từng bài: thoát ra rồi quay lại vẫn tiếp tục từ chỗ đang làm dở.</div>
+    </div>
+    <div class="section track-tabs">
+      <button class="track-tab ${currentTrack === 'all' ? 'active' : ''}" data-track="all">Tất cả (${state.questions.length})</button>
+      <button class="track-tab ${currentTrack === 'p1' ? 'active' : ''}" data-track="p1">Phase 1 · Day 1–15 (${state.questions.filter(q => (q.track || 'p1') === 'p1').length})</button>
+      <button class="track-tab ${currentTrack === 't4' ? 'active' : ''}" data-track="t4">Track 4 · Perception (${state.questions.filter(q => (q.track || 'p1') === 't4').length})</button>
     </div>
     ${inProg.length ? `
     <div class="section card resume-strip">
@@ -412,6 +418,10 @@ function renderPracticeSetup() {
   };
 
   const bind = () => {
+    $$('.track-tab', app).forEach(b => b.addEventListener('click', () => {
+      state.practiceTrack = b.dataset.track;
+      renderPracticeSetup();
+    }));
     $$('.lesson-card', app).forEach(card => card.addEventListener('click', e => {
       if (e.target.closest('button')) return; // buttons handle themselves
       startLesson(card.dataset.card);
