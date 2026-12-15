@@ -1,460 +1,996 @@
 [
-  {
-    "id": "t4day16",
-    "day": 16,
-    "title": "Neural Network Foundation",
-    "source_file": "K5-Track4-Lec-day1-for-student.pdf",
-    "total_pages": 107,
-    "summary": "Học là tối ưu hoá: mạng nơ-ron là 'núm vặn' (tham số θ) tối thiểu hoá loss J; gradient descent w ← w − η·∂J/∂w; backprop = chain rule cho cả mạng (một backward cho mọi gradient, đổi bằng bộ nhớ activation); loss mã hoá giả định về nhãn (softmax + cross-entropy, MSE, focal); optimizer (SGD → Momentum → RMSProp → Adam/AdamW), init, regularization, augmentation; chẩn đoán trước khi train lâu: loss bước 0 ≈ ln C, overfit một batch, gradient check.",
-    "concepts": [
-      {"name": "Học = tối ưu hoá", "explain": "Cách 1 viết quy tắc (40 dòng if-else, mỗi loại hàng mới phải viết lại) vs Cách 2 để máy học: đưa 5,000 kiện đã dán nhãn, máy tự tìm núm vặn θ sao cho đoán đúng nhất — tức tối thiểu hoá loss J(θ). Learning rate η là độ dài mỗi sải bước. Gradient ∇J là hướng lên dốc nhất; muốn J giảm thì đi theo −∇J."},
-      {"name": "Hồ sơ vụ việc #1 — mất tích 10%", "explain": "Robot nhận biển STOP, MLP 3072→128→10, SGD lr 0.1, batch 64. Sau 2000 bước accuracy kẹt 10% (đoán bừa 1/10), loss = ln 10 ≈ 2.303. Ba nhóm nghi phạm: dữ liệu (nhãn lệch, trộn sai), mạng (quá nhỏ, quên phi tuyến), vòng lặp huấn luyện (quên zero_grad, quên update, lr sai). Phép kiểm loại nhiều nghi phạm nhất trước khi train lâu."},
-      {"name": "Một bước gradient descent bằng số", "explain": "J = w², w₀ = 3, η = 0.1: dốc ∂J/∂w = 2w = 6 → bước η·dốc = 0.6 → w mới = 3 − 0.6 = 2.4 → J từ 9 xuống 5.76. Quy tắc: w ← w − η·∂J/∂w."},
-      {"name": "Vì sao cần phi tuyến", "explain": "W₂(W₁x) = (W₂W₁)x — xếp bao nhiêu lớp tuyến tính vẫn là một đường thẳng. ReLU/GELU/SiLU thêm 'khúc gãy'; đủ khúc gãy thì xấp xỉ đường cong bất kỳ. Ngày nay thay sigmoid vì σ′ ≤ 0.25 góp phần vanishing gradient."},
-      {"name": "Backprop = chain rule", "explain": "Bánh răng: dC/dA = dB/dA · dC/dB — nhân các đạo hàm cục bộ dọc đường u → z → ŷ → J. Chi phí: một forward + một backward cho MỌI gradient (≈3 lần forward), trong khi nhích từng núm cần N+1 lần forward (mạng 400k tham số: 1.1 giờ vs 30 ms — chênh ~132,000×). Đổi lại: tốn bộ nhớ giữ activation."},
-      {"name": "Softmax & cross-entropy", "explain": "Softmax: pᵢ = e^{zᵢ}/Σⱼe^{zʲ} — điểm thô (logit) thành xác suất cộng bằng 1; chỉ hiệu giữa các điểm mới có nghĩa (cộng 5 vào mọi logit không đổi xác suất). Cross-entropy L = −ln p_đúng phạt tự tin sai rất mạnh: p ≈ 0 thì gradient ≈ −1. MSE với nhãn phân lớp 'tắt tiếng' khi p ≈ 0 vì ∝ (p−y)·p(1−p)."},
-      {"name": "Loss bước 0 ≈ ln C", "explain": "Mạng vừa khởi tạo với C lớp có loss ≈ ln C (C=10 → 2.303) — chữ ký của mạng chưa học. Loss ≫ ln C: logit khởi tạo quá lớn, nhãn lệch, loss sai. Loss ≪ ln C: rò rỉ nhãn vào đầu vào hoặc đang tính loss trên batch đã học."},
-      {"name": "Optimizer: ba người xuống núi", "explain": "SGD: đơn giản, ít bộ nhớ, tổng quát tốt khi chỉnh kỹ; nhạy η, chậm trong thung lũng hẹp. Momentum: có quán tính. RMSProp: thang riêng từng tham số (chia √E[g²]), AdaGrad cộng dồn g² mãi nên bước teo dần. Adam = Momentum + RMSProp; AdamW tách weight decay khỏi gradient (trừ thẳng λw) — L2 trong Adam bị chia √v làm tham số dốc gắt bị kéo yếu hơn."},
-      {"name": "Lịch LR, weight decay, regularization", "explain": "Decay giảm η dần = thu nhỏ bước nhảy để nằm yên ở đáy. Warmup tăng η từ từ lúc đầu (lợi ích ở mạng lớn). Weight decay = lò xo kéo trọng số về 0 chống học vẹt: lò xo yếu học thuộc nhiễu, quá cứng mô hình phẳng lì. Overfit: train loss ≈ 0 nhưng val bùng nổ (đa thức bậc 11 trên 12 điểm)."},
-      {"name": "Ba xét nghiệm trước khi train lâu", "explain": "(1) Loss bước 0 ≈ ln C — kiểm tra setup loss/nhãn; (2) Overfit một batch nhỏ — mạng có học được gì không (không chứng minh tổng quát); (3) Gradient check — so gradient tính tay với autograd. Quên zero_grad: gradient cộng dồn, loss nổ (không đứng yên ở 2.30 — loại nghi phạm này trong hồ sơ #1)."}
-    ],
-    "formulas": [
-      {"name": "Cập nhật gradient descent", "expr": "w ← w − η · ∂J/∂w", "meaning": "w₀=3, J=w², η=0.1: dốc 6, bước 0.6, w=2.4, J: 9→5.76."},
-      {"name": "Loss bước 0 của mạng chưa học", "expr": "J₀ ≈ ln C", "meaning": "C=10 lớp → 2.303. Đây là chữ ký của mạng đoán mò; nếu sau 2000 bước vẫn 2.30 thì mạng không học."},
-      {"name": "Softmax", "expr": "pᵢ = e^{zᵢ} / Σⱼ e^{zʲ}", "meaning": "z=(2,1,0.1,−1) → p=(0.638, 0.235, 0.095, 0.032). Cộng cùng số vào mọi z không đổi kết quả."},
-      {"name": "Cross-entropy", "expr": "L = −ln p_đúng", "meaning": "p đúng = 0.1 → L = 2.303; p = 0.638 → L ≈ 0.45."},
-      {"name": "Chi phí backprop vs naive", "expr": "backprop ≈ 3× forward; naive = (N+1)× forward", "meaning": "N = 394,634 tham số → 132,703× chậm hơn. Vì sao cả ngành đứng trên backprop."},
-      {"name": "AdamW update", "expr": "w ← w − η( m̂/(√v̂+ε) + λw )", "meaning": "Tách weight decay λw khỏi adaptive scale; λ ≈ 0.01–0.1."}
-    ],
-    "examples": [
-      "Băng chuyền kho: mỗi kiện 5 số (cân nặng, độ cứng, dài...). Cách 1: 40 dòng if-else, quy tắc chồng nhau không ai biết cái nào thắng. Cách 2: 5,000 kiện dán nhãn, máy tự tìm núm vặn.",
-      "Vote trong slide: gradient ∂J/∂v (trọng số v: h₂→ŷ) = δ_out × h₂ = 0.0368 × 0.5781 ≈ 0.0213 — 'nhận δ của nơ-ron bên phải, gửi output của nơ-ron bên trái'.",
-      "PyTorch: loss.backward() lần 2 không zero_grad → w.grad = 60 (30 cộng dồn thêm 30).",
-      "Đa thức bậc 3 trên 12 điểm: train 0.0459, val 0.047 — gần đúng quy luật. Bậc 11: train ≈ 0, val bùng nổ — học thuộc nhiễu."
-    ],
-    "pitfalls": [
-      "Chọn loss sai giả định nhãn: MSE cho phân lớp = gradient tắt tiếng khi model tự tin sai (p≈0).",
-      "Tin train loss = 0 là hoàn hảo — đa thức bậc cao học thuộc nhiễu, val bùng nổ.",
-      "Quên zero_grad() giữa các bước — gradient cộng dồn, loss nổ.",
-      "Đặt L2 trong loss khi dùng Adam — weight decay bị chia √v không công bằng; dùng AdamW.",
-      "Kỳ vọng loss bước 0 ≈ 0 — đúng ra ≈ ln C; lệch xa ln C là dấu hiệu nhãn lệch/rò rỉ.",
-      "Kẹt accuracy 10% mà đổi model/đụng dữ liệu bừa — chưa chạy ba xét nghiệm (loss bước 0, overfit batch, gradient check)."
-    ],
-    "must_remember": [
-      "Huấn luyện lặp: forward → loss → backward → update; w ← w − η·∂J/∂w.",
-      "Backprop = chain rule cho cả mạng; một backward cho mọi gradient, đổi bằng bộ nhớ activation.",
-      "Chọn loss là chọn điều bạn tin về nhãn: cross-entropy cho nhãn rời rạc, MSE cho nhãn liên tục nhiễu Gauss, focal cho mất cân bằng lớp.",
-      "Loss bước 0 ≈ ln C — con số 2.30 (10 lớp) là chữ ký của mạng chưa học được gì.",
-      "Chẩn đoán trước khi train lâu: loss bước 0, overfit một batch, gradient check."
-    ]
-  },
-  {
-    "id": "t4day17",
-    "day": 17,
-    "title": "Neural Network Architectures (Tích chập, Hồi quy, Attention)",
-    "source_file": "n17-nn-architectures.pdf",
-    "total_pages": 60,
-    "summary": "Mỗi cấu trúc dữ liệu có một họ kiến trúc khớp: lưới ảnh → convolution (locality, translation equivariance); chuỗi → recurrence (RNN/LSTM, gating, vanishing/exploding theo ρᵏ); tập không thứ tự → attention (Q/K/V, ViT); state space (Mamba, selective Δ); diffusion sinh ảnh (số step đổi latency). Chọn backbone bằng số đo trên máy đích (accuracy nhiều seed, p50/p95 ms), không phải bảng FLOPs.",
-    "concepts": [
-      {"name": "Ba kiểu cấu trúc dữ liệu trong một khung hình", "explain": "Lưới không gian: điểm ảnh cạnh nhau liên quan nhau → tích chập. Chuỗi thời gian: một khung không nói người đang bước ra hay đứng lại → hồi quy. Tập không thứ tự: đổi thứ tự vật thể/điểm LiDAR vẫn là cùng cảnh → attention."},
-      {"name": "Inductive bias — giả định đặt sẵn vào mạng", "explain": "CNN được cho sẵn locality + translation equivariance nên học nhanh với ít dữ liệu; ViT thiếu hai giả định này, phải tự học từ dữ liệu (Dosovitskiy 2020: 'do not generalize well when trained on insufficient amounts of data'). Đổi lại ViT linh hoạt hơn, không cài cắm locality."},
-      {"name": "Tích chập: ít tham số, nhiều phép nhân", "explain": "Ảnh 224×224×3 = 150,528 số. Lớp conv 3×3 64→64 chỉ có 3·3·64·64 = 36,864 tham số nhưng được dùng lại 3,136 vị trí → 115.6M MAC ≈ MLP lớp đầu (150.5M). Receptive field lớn dần theo chiều sâu; residual (ResNet) giúp mạng sâu: plain-34 lỗi cao hơn plain-18 (+0.60), có residual lỗi giảm 2.85 điểm."},
-      {"name": "Hồi quy và gating", "explain": "RNN giữ state qua thời gian: ‖∂hₜ/∂h_{t−k}‖ ≤ ρᵏ — ρ<1 chắc chắn vanishing (0.95⁵⁰ ≈ 5.2·10⁻³), ρ>1 cho phép nổ (1.15⁵⁰ ≈ 117). LSTM/GRU thêm gate (input/forget/output) để chọn ghi-giữ-quên; sigmoid sâu là nguồn vanishing (lab N16: lớp đầu ~10⁻⁴)."},
-      {"name": "Attention: Q/K/V", "explain": "Mỗi token nói ba điều qua WQ, WK, WV: tôi tìm gì (query), tôi là gì (key), tôi đưa gì (value). Khớp = tích vô hướng q·k; softmax chọn trộn value bao nhiêu. Patch người đi bộ hỏi 'mép đường ở đâu' — key của vạch kẻ khớp nhất → value của vạch kẻ trộn vào nhiều nhất."},
-      {"name": "State space (Mamba) và diffusion", "explain": "Mamba: selective — Δ, B, C là hàm của input nên state biết lúc nào ghi, lúc nào giữ (Selective Copying 99.8% vs S4 56.4%). Diffusion: sinh ảnh bằng nhiều bước khử nhiễu; latency = số step × một lần chạy (200 → 20 steps: 2.91s → 0.28s, 5 steps thì nhòe)."},
-      {"name": "Báo cáo chọn backbone", "explain": "Bốn phần: kết luận (B chính xác hơn A 0.7 điểm, p95 dưới 40ms), bằng chứng (accuracy ± std 3 seed; p50/p95 ms trên thiết bị đích), rủi ro (chênh cỡ 1 std; license weights), đề xuất (chọn B; ngân sách dưới 34ms thì về A). 'Đừng gửi bảng FLOPs.'"}
-    ],
-    "formulas": [
-      {"name": "Tham số & MAC của lớp conv", "expr": "tham số = k·k·C_in·C_out; MAC = H·W·C_out·(k·k·C_in)", "meaning": "Conv 3×3, 64→64 trên 56×56: 36,864 tham số; 115.6M MAC — ít tham số, nhiều phép nhân."},
-      {"name": "Cận trên vanishing/exploding RNN", "expr": "‖∂hₜ/∂h_{t−k}‖ ≤ ρᵏ, ρ = γ·max σ(W_hh)", "meaning": "0.95⁵⁰ ≈ 5.2·10⁻³ (tắt); 1.15⁵⁰ ≈ 117 (nổ). Vanishing chắc chắn khi ρ<1."},
-      {"name": "Attention score", "expr": "score(q,k) = q·k; trộn = softmax(score) · V", "meaning": "Token nào key khớp query nhất thì value được trộn nhiều nhất."},
-      {"name": "Latency diffusion", "expr": "latency ≈ số_step × thời_gian_một_lần_chạy", "meaning": "200 steps = 2.91s; 20 steps = 0.28s gần như không mất chất lượng; 5 steps nhòe."}
-    ],
-    "examples": [
-      "Báo cáo backbone mẫu: 'B chính xác hơn A 0.7 điểm, p95 dưới ngân sách 40 ms — accuracy 92.8 ± 0.6 (3 seed) vs 92.1 ± 0.5; p50/p95: 27/34 vs 21/25 ms — chọn B; ngân sách dưới 34 ms thì về A.'",
-      "GTSRB 43 lớp biển báo (Stallkamp 2012) — lab cấm CNN ngày N16 để thấy vanishing trên MLP; N17 mới mở CNN."
-    ],
-    "pitfalls": [
-      "So sánh model bằng bảng FLOPs — FLOPs không phải ms; phải đo trên phần cứng đích đúng batch/imgsz.",
-      "Chọn ViT cho dataset nhỏ — thiếu inductive bias, tổng quát kém khi dữ liệu không đủ.",
-      "Chạy RNN sâu với sigmoid — vanishing gradient theo ρᵏ; cần gate (LSTM/GRU) hoặc residual.",
-      "So sánh hai model chỉ 1 seed — chênh cỡ 1 độ lệch chuẩn là chưa kết luận được."
-    ],
-    "must_remember": [
-      "Lưới → conv; chuỗi → recurrence; tập → attention: giả định về dữ liệu đặt sẵn vào mạng để gradient khỏi học lại điều ta đã biết.",
-      "Conv: ít tham số (dùng lại trọng số), nhiều phép nhân.",
-      "CNN có sẵn locality + translation equivariance; ViT phải tự học chúng từ dữ liệu.",
-      "Q/K/V: query tìm gì, key là gì, value đưa gì; khớp bằng tích vô hướng.",
-      "Báo cáo kiến trúc: kết luận → bằng chứng (nhiều seed, ms trên máy đích) → rủi ro → đề xuất."
-    ]
-  },
-  {
-    "id": "t4day18",
-    "day": 18,
-    "title": "2D Perception: Detection, Segmentation, Keypoints",
-    "source_file": "n18-2d-perception.pdf",
-    "total_pages": 63,
-    "summary": "Sáu kiểu đầu ra trên cùng một ảnh: classification (1 nhãn), detection (N box + class + score, metric AP/mAP), semantic (nhãn từng pixel, mIoU), instance (mask riêng từng vật, mask AP), panoptic (class + id từng pixel, PQ), keypoint (N×K điểm, OKS-AP). Backbone + neck (FPN) + ba head. Dense detection: dự đoán mọi vị trí rồi lọc (focal loss, NMS); SAM gán nhãn mask bằng prompt box; heatmap vs regression cho keypoint.",
-    "concepts": [
-      {"name": "Sáu kiểu đầu ra", "explain": "Classification: C điểm class → accuracy. Detection: N×(box, class, score) — N không biết trước, đó là cái khó → AP, mAP. Semantic: H×W nhãn → mIoU. Instance: N×(mask, class, score) → mask AP. Panoptic: H×W×(class, id) → PQ. Keypoint: N×K×(x, y, conf) → OKS-AP."},
-      {"name": "Backbone, neck, head", "explain": "Backbone (ResNet, ConvNeXt, ViT — N17) trích đặc trưng; neck (FPN, stride 8/16/32) gộp multi-scale; head: box head (class + 4 số mỗi vị trí), mask head (upsample về từng pixel), point head (K heatmap hoặc 2K số)."},
-      {"name": "Dense detection & hai trục độc lập", "explain": "Dự đoán tại mọi vị trí từ feature map rồi lọc. Hai trục độc lập: số giai đoạn (one-stage/two-stage) và cách gán anchor. 'Model dùng anchor ⇒ two-stage' là SAI — anchor và số giai đoạn là hai lựa chọn riêng. Two-stage (Faster R-CNN): RPN sinh 300–1,000 proposal → RoIAlign 7×7 → head phân loại + chỉnh box lần hai."},
-      {"name": "Focal loss và NMS", "explain": "Hàng nghìn mẫu nền dễ lấn át vài vật thật. Focal loss FL = −α(1−p_t)^γ·log(p_t): γ=2 làm mẫu đã đúng 99% đóng góp ít đi 10,000 lần (bài gốc chọn γ=2, α=0.25); γ=5 thì cả mẫu khó vừa cũng bị压 ít. NMS rút gọn còn một box mỗi vật; NMS hỏng với vật chồng nhau thật (đè lên nhau)."},
-      {"name": "Mask: semantic/instance/panoptic + SAM", "explain": "Backbone thu nhỏ để hiểu ngữ cảnh; mask head phóng to không mất biên (upsample + skip connection). SAM: encoder nặng chạy một lần mỗi ảnh, decoder nhẹ chạy mỗi prompt — prompt bằng box ổn định (IoU ≈ 0.99), prompt bằng điểm dễ trúng mảnh nhỏ (IoU ≈ 0.00). Pipeline tự gán nhãn dùng box của detector làm prompt."},
-      {"name": "Keypoint: heatmap vs regression", "explain": "Heatmap định vị trên lưới (một ô = 4×4 px, argmax sai tới 2 px mỗi trục — quantization floor) nhưng dễ supervise. Regression ra thẳng (x, y): rẻ, không có quantization floor, nhưng target thưa khó học; loss mới (RLE) gần như bắt kịp."},
-      {"name": "Đo detection: AP và mAP", "explain": "AP50 cao hơn nhưng mAP@[.5:.95] thấp hơn = model tìm được vật nhưng box kém khít hơn (nới lỏng ngưỡng IoU 0.5 thì tốt, siết chặt 0.5–0.95 thì kém). IoU là thước đo box trùng khớp; mAP trung bình AP theo lớp."}
-    ],
-    "formulas": [
-      {"name": "Focal loss", "expr": "FL(p_t) = −α(1 − p_t)^γ · log(p_t)", "meaning": "γ=2, α=0.25: mẫu dễ p_t=0.99 giảm 10,000 lần so với CE; p_t=0.5 giảm ÷4."},
-      {"name": "Số dự đoán thô của dense detector", "expr": "số_box_thô = Σ (H/s × W/s) × A", "meaning": "Từ các stride (8/16/32) và số anchor A mỗi vị trí — một người thật có thể nhận 50 box: đó là thiết kế, không phải lỗi."},
-      {"name": "IoU", "expr": "IoU = diện_tích_giao / diện_tích_hợp", "meaning": "Thước đo box/mask trùng khớp; ngưỡng trong AP50 vs AP@[.5:.95]."}
-    ],
-    "examples": [
-      "Camera cổng nhà máy cần biết: bao nhiêu người (detection), ai không đội mũ (class trong box), ai vừa ngã (keypoint + diễn biến thời gian) — một model hay ba tùy bài toán.",
-      "Người đi bộ nhận 50 box từ detector: đó là thiết kế dense prediction; lọc bằng score + NMS."
-    ],
-    "pitfalls": [
-      "Kết luận 'có anchor ⇒ two-stage' — hai trục độc lập (YOLO one-stage có anchor; anchor-free two-stage tồn tại).",
-      "Dùng SAM prompt bằng điểm giữa box — trúng mảnh nhỏ IoU ≈ 0; dùng box prompt.",
-      "Chỉ đọc mAP50 — model bỏ sót vật ở ngưỡng IoU siết; xem mAP@[.5:.95].",
-      "Lật ảnh để augment khi nhãn chứa hướng (biển rẽ trái, chữ) — lật xong nhãn sai.",
-      "COCO không có lớp mũ bảo hộ mà đợi có sẵn — dùng SAM + box prompt tự tạo nhãn mask."
-    ],
-    "must_remember": [
-      "Output có kích thước thay đổi (N không biết trước) là cái khó của detection.",
-      "Focal loss giải quyết mất cân bằng nền/vật; NMS gộp box trùng — hỏng với vật chồng thật.",
-      "Semantic = nhãn từng pixel; instance = mask từng vật; panoptic = class + id từng pixel.",
-      "SAM: encoder một lần mỗi ảnh, decoder mỗi prompt; box prompt ổn định hơn điểm.",
-      "Heatmap dễ học nhưng có quantization floor; regression rẻ nhưng target thưa."
-    ]
-  },
-  {
-    "id": "t4day19",
-    "day": 19,
-    "title": "Data-Centric AI & Data Pipelines",
-    "source_file": "Bai-giang-Ngay19-Buoi04-VinUni-Track04.pdf",
-    "total_pages": 25,
-    "summary": "Data-centric AI: giữ mô hình, sửa dữ liệu (vs model-centric). 6 bước: thu thập (đếm lần quay, không chỉ khung hình — 24,000 khung ngày vs 200 khung đêm từ 3 lần quay ≈ 3 cảnh), gán nhãn (box + lớp + quy tắc), chất lượng (kiểm máy + người), thiết kế tập (chia theo lần quay/nguồn, KHÔNG chia theo khung — tránh leakage 0.91→0.60), tăng cường (lật đổi nghĩa, hộp sát mép, chia tập trước), tổng hợp, khép vòng (A/B công bằng, active learning, đo lại).",
-    "concepts": [
-      {"name": "Model-centric vs data-centric", "explain": "Model-centric: giữ nguyên dữ liệu, đổi kiến trúc/tham số ('đổi mô hình lớn hơn cho chắc'). Data-centric: giữ nguyên mô hình, sửa dữ liệu — thu đúng cảnh, sửa nhãn, chia tập đúng ('kiểm xem máy được học cảnh đêm chưa'). Hai hướng không loại trừ; hiếm (ban đêm, mưa) mới là chỗ robot yếu: mAP 0.81 toàn tập vs 0.47 nhóm thiếu sáng."},
-      {"name": "Bước 1 — Thu thập: đếm lần quay", "explain": "Khung hình = một ảnh trong video; vật = đối tượng có nhãn; lần quay = một lần ghi liên tục. 24,000 khung ban ngày vs 200 khung ban đêm từ 3 lần quay: các khung liền nhau gần như giống nhau → chỉ ~3 cảnh đêm thật. Đếm diversity theo lần quay."},
-      {"name": "Bước 2 — Gán nhãn", "explain": "Một nhãn = hộp (x0, y0, x1, y1) + lớp + quy tắc. Quy ước: cạnh phải/dưới không thuộc hộp; rộng = x1 − x0. Người dắt xe đạp được gán HAI hộp (người + xe đạp) theo hướng dẫn — quy tắc gán nhãn phải viết rõ trước."},
-      {"name": "Bước 3 — Chất lượng: hai phép kiểm", "explain": "Kiểm máy: toạ độ/lớp hợp lệ (x1 ≤ 1280, lớp trong danh sách) — nhanh, chạy cả bộ. Kiểm người: mở toàn khung xem đủ/đúng chưa, đếm riêng hộp thiếu/hộp sai. Ảnh loss cao phải soát nhãn trước (ImageNet val: ≥6% nhãn sai)."},
-      {"name": "Bước 4 — Thiết kế tập: chống leakage", "explain": "Train = bài tập; val = đề thi thử (chọn phương án, chỉnh tham số); test = niêm phong, chấm một lần. Chia THEO NGUỒN/lần quay, không theo khung: chia ngẫu nhiên khung → hàng xóm gần giống nhau rơi hai tập → 0.91 val giả vs 0.60 trên video mới (xác suất ít nhất 1 hàng xóm vào train = 1 − 0.2² = 0.96)."},
-      {"name": "Bước 5 — Tăng cường", "explain": "Ba điều: (1) hộp sát mép — lật x = W − 1 − x, lấy nhầm công thức điểm ảnh cho cạnh hộp → toạ độ −1; (2) lật có thể đổi nghĩa (biển rẽ trái, chữ, trái/phải); (3) chia tập trước, tăng cường sau — bản sao biến đổi chỉ vào train, bản gốc khô vẫn ở val/test."},
-      {"name": "Khép vòng: A/B công bằng + active learning", "explain": "So sánh A (dữ liệu cũ) vs B (đã sửa): giữ giống mô hình, ngân sách, tập test, ngưỡng, cách ghép hộp — chỉ đổi dữ liệu train. Đo recall (4/5 = 0.80) và hộp báo nhầm mỗi khung (2/10 = 0.20). Active learning: chọn khung máy phân vân (score ≈ 0.5) kết hợp khung không có hộp (—) — không chỉ chọn phân vân, không chọn khung máy chắc (0.95)."}
-    ],
-    "formulas": [
-      {"name": "Xác suất leakage khi chia theo khung", "expr": "P(ít nhất 1 hàng xóm vào train) = 1 − (1 − p_train)^số_hàng_xóm", "meaning": "p_train=0.8, 2 hàng xóm: 1 − 0.04 = 0.96 → điểm val cao giả."},
-      {"name": "Recall trong kiểm A/B", "expr": "recall = số_vật_tìm_thấy / số_vật_thật", "meaning": "5 người thật trên 10 khung, tìm thấy 4 → 0.80."},
-      {"name": "Lật ngang hộp", "expr": "x_new = W − 1 − x", "meaning": "Áp cho đúng cạnh; nhầm công thức → toạ độ âm."}
-    ],
-    "examples": [
-      "VisDrone (ảnh drone) — lab 120 phút thực hành gán nhãn và đo lại.",
-      "Sáu khung chưa nhãn với điểm tin cậy máy U01 0.49, U02 0.52, U03 0.58, U04 —, U05 —, U06 0.95: chọn phối hợp phân vân + khung máy bỏ trống."
-    ],
-    "pitfalls": [
-      "Đếm diversity theo số khung hình — phải đếm theo lần quay (200 khung = 3 cảnh).",
-      "Chia train/val/test ngẫu nhiên theo khung video — leakage, điểm val giả cao.",
-      "Tăng cường trước khi chia tập — bản sao biến đổi rò vào val/test.",
-      "Chỉ chọn khung máy phân vân khi active learning — bỏ sót khung máy không thấy gì (—).",
-      "Chỉnh mô hình theo điểm test — test phải niêm phong, chấm một lần."
-    ],
-    "must_remember": [
-      "Data-centric: giữ mô hình, sửa dữ liệu — hiếm (đêm, mưa) là chỗ cần dữ liệu.",
-      "Một nhãn = hộp + lớp + quy ước; quy ước phải rõ trước khi gán.",
-      "Chia tập theo nguồn/lần quay; tăng cường sau khi chia.",
-      "A/B dữ liệu công bằng: đổi duy nhất dữ liệu train, giữ mọi thứ khác.",
-      "Test niêm phong: chấm một lần sau khi chốt."
-    ]
-  },
-  {
-    "id": "t4day20",
-    "day": 20,
-    "title": "Model Training & Optimization",
-    "source_file": "n20-model-training.pdf",
-    "total_pages": 86,
-    "summary": "Train cái gì (chẩn đoán đường cong: underfit/overfit/rò rỉ), dữ liệu nào (rò rỉ split, nhãn sai 6% ImageNet, augmentation), xuất phát từ đâu (pretrained COCO, cỡ model — FLOPs ≠ ms), lịch LR (optimizer=auto bỏ qua lr0; warmup + decay; <10 trial chỉ tune LR, nhiều núm dùng random search), ít nhãn (LP-FT: linear probe fine-tune, ID +2 OOD −7 full FT), ảnh không nhãn (pseudo-label ≥0.95 + consistency FixMatch), so sánh trung thực (nhiều seed, calibration ECE, temperature scaling), triển khai INT8.",
-    "concepts": [
-      {"name": "Batch, iteration, epoch", "explain": "Sách 600 trang, mỗi lần đọc 16 trang (batch) rồi sửa: ⌈600/16⌉ = 38 iterations = 1 epoch (hết sách một lượt); 12 epochs = 456 iterations. Batch cuối có thể nhỏ hơn."},
-      {"name": "Đọc đường cong chẩn đoán", "explain": "Ba run ba triệu chứng: underfit (train loss cao), overfit (train ↓ val ↑), nghi rò rỉ (val bám sát train, mAP quá đẹp — xác nhận bằng chia lại theo nguồn). Detector nhiều loss: đọc từng cột results.csv (box_loss định vị, cls_loss class, mAP50-95 chọn best.pt)."},
-      {"name": "Nhãn sai ở cả test set", "explain": "ImageNet val: ≥6% nhãn sai (Northcutt 2021, NeurIPS); trung bình ≥3.3% trên 10 benchmark. Detection còn box thiếu/box lệch. Soát nhãn trước khi đổ lỗi cho ảnh loss cao."},
-      {"name": "Điểm xuất phát: pretrained + cỡ model", "explain": "Đừng train từ số 0 — pretrained COCO rồi fine-tune (thợ có nghề dạy thêm luật công trường). Cỡ model: YOLO26n 2.6M tham số 11.8ms CPU M4 vs YOLO26s 10.0M 22.1ms (×3.9 tham số, ×3.7 FLOPs nhưng chỉ ×1.9 CPU, ×1.0 GPU) — FLOPs không phải ms, đo trên phần cứng đích."},
-      {"name": "Lịch LR và optimizer=auto", "explain": "Ultralytics optimizer=auto BỎ QUA lr0 người dùng đặt: với 600 ảnh, 12 epochs → 120 iterations ≤ 10,000 → chọn AdamW lr = 0.002·5/(4+12) = 0.000625. Muốn LR của mình: đặt optimizer=AdamW/SGD tường minh. Warmup tăng η từ từ; decay đưa bước nhảy nhỏ dần."},
-      {"name": "Tune hyperparameter", "explain": "Ít hơn 10 trial: chỉ tune LR gốc. Nhiều núm: random search thay grid — cùng 9 trial, grid 3×3 chỉ thử 3 giá trị LR, random thử 9 (Bergstra & Bengio 2012)."},
-      {"name": "Ít nhãn: LP-FT", "explain": "Full fine-tune trên 600 ảnh: hơn trong phân phối (ID +2) nhưng kém ngoài phân phối (OOD −7). Linear probe + fine-tune (LP-FT): ID +1, OOD +10 so với FT — train đầu tiên lớp đầu (head) rồi mới mở backbone (Kumar 2022)."},
-      {"name": "Ảnh không nhãn: pseudo-label", "explain": "FixMatch: model tạo target trên ảnh augment nhẹ, giữ khi confidence ≥ 0.95, học target đó trên ảnh augment mạnh (consistency) — CIFAR-10 88.61% chỉ 40 nhãn. Noisy Student: teacher sinh pseudo-label cho 300M ảnh ImageNet không nhãn → 88.4%. Score 0.95 chưa chắc đúng 95%."},
-      {"name": "So sánh trung thực: seed + calibration", "explain": "Đổi seed cũng đổi kết quả ('nhờ giày hay nhờ gió') — so nhiều seed cùng điều kiện. Score 0.8 có đúng 80%? Temperature scaling: logit/T fit trên val (T=1.8), đo ECE — dưới đường chéo = overconfident. Nén INT8: số 8 bit thay 32 bit, nhanh hơn nhưng phải đo lại."}
-    ],
-    "formulas": [
-      {"name": "Iterations mỗi epoch", "expr": "iter/epoch = ⌈N_train / batch⌉", "meaning": "600 ảnh batch 16 → 38; 12 epochs = 456 iterations."},
-      {"name": "LR của optimizer=auto", "expr": "lr = 0.002 · 5 / (4 + √epochs)", "meaning": "12 epochs → 0.000625; lr0=0.01 người đặt bị bỏ qua khi optimizer=auto."},
-      {"name": "Temperature scaling", "expr": "logit' = logit / T", "meaning": "T fit trên val; T=1.8 làm score bớt overconfident; ECE ↓ về 0."},
-      {"name": "FixMatch ngưỡng giữ pseudo-label", "expr": "giữ pseudo-label khi confidence ≥ τ = 0.95", "meaning": "Kèm consistency: học trên augment mạnh."}
-    ],
-    "examples": [
-      "Baseline lab: 1,000 ảnh construction-ppe 12 lớp, YOLO26n pretrained COCO, 12 epochs imgsz 416 ≈ 4–5 phút trên MacBook M4 — val mAP50-95 0.378, recall 0.537.",
-      "Ba run: Run 3 val bám sát train, mAP quá đẹp → nghi rò rỉ → chia lại theo nguồn rồi đo lại."
-    ],
-    "pitfalls": [
-      "Đặt lr0=0.01 kỳ vọng được dùng — optimizer=auto bỏ qua; phải đặt optimizer tường minh.",
-      "So sánh model bằng GFLOPs — FLOPs ≠ ms (YOLO26s ×3.7 FLOPs nhưng ×1.0 ms trên GPU M4).",
-      "Tune grid khi nhiều hyperparameter — random search phủ LR tốt hơn cùng số trial.",
-      "Tin score 0.95 = đúng 95% — calibration riêng; chưa kể vật bỏ sót nằm ở recall.",
-      "Full fine-tune với ít nhãn — OOD kém; dùng LP-FT.",
-      "So sánh hai run khác seed và gọi là tốt hơn — phải nhiều seed cùng điều kiện."
-    ],
-    "must_remember": [
-      "Mỗi kỹ thuật phải trả lời được: nó đổi gì, và đo bằng gì.",
-      "Chẩn đoán trước khi train lâu: đọc từng cột loss, xác định underfit/overfit/rò rỉ.",
-      "Pretrained + fine-tune; cỡ model đo ms trên phần cứng đích, không nhìn FLOPs.",
-      "Ít trial chỉ tune LR; nhiều núm dùng random search.",
-      "LP-FT cho ít nhãn; pseudo-label τ=0.95 + consistency cho ảnh không nhãn.",
-      "Nhiều seed + calibration (temperature scaling, ECE) để so sánh trung thực; INT8 phải đo lại."
-    ]
-  },
-  {
-    "id": "t4day21",
-    "day": 21,
-    "title": "Cảm biến, Hệ Toạ Độ và Thời Gian",
-    "source_file": "day06-cam-bien-he-toa-do-va-thoi-gian.pdf",
-    "total_pages": 62,
-    "summary": "Mỗi số đo đến từ đâu, nằm ở đâu trong không gian, ghi lúc nào: cảm biến và nhịp đo (IMU 200Hz, encoder 100Hz, camera 30Hz, LiDAR 10Hz, GNSS 10Hz); camera → pixel (pinhole, ma trận K, chia Z, biến dạng xuyên tâm k1/k2, thứ tự: XYZ → chia Z → biến dạng → nhân K); hệ toạ độ (R xoay giữ độ dài, RᵀR = I; T 4×4 = R + t; extrinsics; ROS tf nối chuỗi); thời gian (IMU trôi ψ = b_g·t, deskew LiDAR khi quay, nội suy); khớp triệu chứng với nguyên nhân (14 px đứng yên = extrinsics; 0.15 m khi chạy = độ trễ).",
-    "concepts": [
-      {"name": "Cảm biến và nhịp đo", "explain": "IMU 200 Hz (gia tốc + quay), encoder bánh 100 Hz, RGB-D/camera 30 Hz, LiDAR 32 tia 10 Hz, GNSS 10 Hz. IMU trôi: tích phân con quay khi đứng yên — ψ(t) = b_g·t; b_g = 0.01 rad/s × 60 s = 0.6 rad ≈ 34°. Vị trí cần tích phân gia tốc hai lần — sai số phình nhanh."},
-      {"name": "Camera → pixel: pinhole và ma trận K", "explain": "Điểm (X, Y, Z) mét → pixel: chia Z rồi nhân focal, cộng tâm: u = fx·X/Z + cx. Cách 1 nhân K = (7,200; 4,000; 10) chia 10 → (720; 400); cách 2 từng bước: chia Z (0.10; 0.05) → nhân 800 → (80; 40) → cộng tâm → (720; 400). Phần tử cuối của K·(X,Y,Z) chính là Z."},
-      {"name": "Biến dạng xuyên tâm", "explain": "(x_d, y_d) = (1 + k₁r² + k₂r⁴)(x, y), r² = x² + y². k₁ = −0.2, (0.4; 0.3): r² = 0.25, hệ số 0.95 → lệch 16 px theo u, 12 px theo v (focal 800). Thứ tự đúng: (X,Y,Z) → chia Z → biến dạng → nhân K → pixel."},
-      {"name": "Hệ toạ độ và ma trận T 4×4", "explain": "R xoay đổi hướng giữ độ dài: RᵀR = I, nghịch đảo = chuyển vị; yaw quanh z, pitch quanh y, roll quanh x; xoay z rồi x ≠ x rồi z. T 4×4 = [R|t] gồm hướng + vị trí; extrinsics cố định nối cảm biến với đế robot (LiDAR cao 0.9 m, camera 0.6 m trên BTL/BTC). Nối chuỗi LiDAR → robot → camera bằng tích các T; ROS tf giữ cây khung."},
-      {"name": "Thời gian: deskew và nội suy", "explain": "LiDAR quét 100 ms, robot quay 90°/s → tường gãy; một điểm ở 20 m gán sai pose lệch ≈ 3.1 m (2·20·sin 4.5°); chạy thẳng 1.5 m/s → vòng quét méo 0.15 m. Deskew: mỗi điểm một mốc, nội suy pose về một mốc chung. Độ trễ dữ liệu: Δx = v·Δt — 13.9 m/s × 100 ms = 1.39 m."},
-      {"name": "Khớp triệu chứng — nguyên nhân — phép thử", "explain": "Đứng yên lệch 14 px: extrinsics xoay ≈1° — đo ở 10 m, 20 m vẫn 14 px (lệch góc không phụ thuộc khoảng cách trên ảnh). Chạy 1.5 m/s lệch 0.15 m: lệch thời gian ≈100 ms — chạy 0.75 m/s còn 0.075 m (lệch tăng theo vận tốc là do thời gian). Đứng yên thì độ trễ không gây lệch."}
-    ],
-    "formulas": [
-      {"name": "Chiếu pinhole", "expr": "u = fx·X/Z + cx; v = fy·Y/Z + cy", "meaning": "(1; 0.5; 10) m với fx=fy=800, tâm (720, 400) → (720; 400) px."},
-      {"name": "Trôi gyro", "expr": "ψ(t) = b_g · t", "meaning": "b_g=0.01 rad/s sau 60 s → 0.6 rad ≈ 34° — tích phân sai số nhỏ thành lớn."},
-      {"name": "Biến dạng xuyên tâm", "expr": "(x_d, y_d) = (1 + k₁r² + k₂r⁴)·(x, y)", "meaning": "k₁=−0.2 tại r²=0.25 → hệ số 0.95, lệch ~16 px."},
-      {"name": "Lệch do độ trễ", "expr": "Δx = v · Δt", "meaning": "50 km/h (13.9 m/s) trễ 100 ms → 1.39 m; 90 km/h → 2.50 m."},
-      {"name": "Deskew khi quay", "expr": "lệch ≈ 2·d·sin(ω·Δt/2)", "meaning": "d=20 m, ω=90°/s, Δt=0.1 s → ≈3.1 m; deskew nội suy pose về một mốc."}
-    ],
-    "examples": [
-      "Hai số đo lệch: camera (720; 400) px vs LiDAR (6; −1; −0.6) m — khác đơn vị; điểm LiDAR chiếu lên ảnh lệch trái khi đứng yên 14 px, khi chạy 1.5 m/s lệch 0.15 m — phanh muộn, gắp hụt.",
-      "Extrinsics: LiDAR trục trùng {B} t=(0;0;0.9); camera đổi trục t=(0.3;0;0.6) — đo bằng hiệu chuẩn, cố định khi không va chạm."
-    ],
-    "pitfalls": [
-      "Gộp biến dạng và chiếu sai thứ tự — đúng: chia Z → biến dạng → nhân K.",
-      "Quên RᵀR = I khi nghịch đảo ma trận xoay — nghịch đảo của R là Rᵀ.",
-      "Đổi thứ tự xoay — xoay z rồi x khác x rồi z.",
-      "Chấp nhận point cloud méo khi robot quay — cần deskew nội suy pose.",
-      "Chẩn đoán lệch không phân biệt đứng yên/chạy — lệch theo vận tốc là do thời gian, không phải extrinsics."
-    ],
-    "must_remember": [
-      "Mỗi số lệch cần: một nguyên nhân, một phép thử, một cách sửa.",
-      "Pinhole: chia Z rồi nhân focal cộng tâm; phần tử cuối của K·(X,Y,Z) là Z.",
-      "RᵀR = I; T 4×4 = R + t; nối chuỗi khung bằng tích ma trận; ROS tf.",
-      "IMU trôi theo b_g·t; vị trí tích phân hai lần — tệ nhất trong các cảm biến.",
-      "Δx = v·Δt — dữ liệu cũ 100 ms ở 50 km/h là 1.39 m."
-    ]
-  },
-  {
-    "id": "t4day22",
-    "day": 22,
-    "title": "3D Perception & Spatial Understanding",
-    "source_file": "day07-3d-perception-spatial-understanding-vla.pdf",
-    "total_pages": 88,
-    "summary": "Từ cảm biến đến hiểu không gian 3D: depth & stereo (relative vs metric depth không thay nhau được; stereo từ chênh thị sai), point cloud & LiDAR (voxel/pillar, PointPillars mã hoá + CenterPoint head heatmap tâm), 3D detection metric, biểu diễn không gian (BEV, Lift–Splat–Shoot, 2D/3D semantic occupancy grid), case study RoomPlan/Alpamayo, kiểm chứng khi cảm biến lỗi (RoboBEV: low light còn 26% NDS sạch).",
-    "concepts": [
-      {"name": "2D vs 3D perception", "explain": "Box pixel chưa cho biết người cách bao xa. Đầu ra Day 7: trạng thái không gian có ĐƠN VỊ, hệ toạ độ, thời điểm rõ ràng. Perception là cầu nối từ dữ liệu đến quyết định."},
-      {"name": "Relative vs metric depth", "explain": "Relative depth: vật nào gần/xa hơn, có thể inverse depth không đơn vị mét. Metric depth: độ sâu theo đơn vị vật lý — phụ thuộc checkpoint và camera domain, vẫn cần kiểm định. Một ảnh đơn thường không đủ thông tin cho kích thước tuyệt đối; không dùng thay nhau."},
-      {"name": "Point cloud → 3D detection", "explain": "Pipeline: point cloud → cắt ROI → pillar/voxel (gom điểm, encode) → backbone BEV feature map → center head (heatmap + regression: lớp, offset tâm, chiều cao, kích thước, yaw, có thể vận tốc) → decode 3D boxes + score. PointPillars là cách mã hoá đầu vào; CenterPoint mô tả cách dự đoán — có thể kết hợp."},
-      {"name": "BEV và occupancy", "explain": "Lift–Splat–Shoot: Lift tạo đặc trưng 3D từ nhiều camera với depth là phân phối xác suất theo bin (một pixel đóng góp nhiều cell) → Transform về ego → Splat gom vào cell BEV → Shoot head tác vụ. Occupancy: 2D (xác suất chiếm mỗi ô, không phân biệt vật trên đầu) vs 3D semantic occupancy (mỗi voxel free/occupied + lớp — hình dạng bất kỳ)."},
-      {"name": "Đánh giá khi cảm biến lỗi (RoboBEV)", "explain": "BEVFusion camera-only NDS: sạch 0.4122; cam crash 0.2777; frame lost 0.2255; motion blur 0.2788; low light 0.1076 (còn 26% NDS sạch); snow 0.1461. Benchmark sạch gây hiểu lầm — cần đánh giá theo từng điều kiện."},
-      {"name": "Ứng dụng khác nhau, tiêu chí khác nhau", "explain": "ADAS/robotaxi: BEV, box, occupancy, track — recall vật cản, error theo khoảng cách, tuổi dữ liệu, ODD. AR/đo phòng (Apple RoomPlan): depth metric, mesh, plane — sai số kích thước cm, độ hoàn chỉnh. Đừng bê nguyên stack xe tự hành sang hệ kiểm định/AR."}
-    ],
-    "formulas": [
-      {"name": "Depth từ stereo", "expr": "Z = f·B / disparity", "meaning": "f focal, B khoảng cách hai camera; chênh thị sai càng nhỏ (vật xa) sai số càng lớn."},
-      {"name": "Pixel + depth → 3D", "expr": "X = (u − cx)·Z/fx; Y = (v − cy)·Z/fy", "meaning": "pixel (380, 270), Z=0.8 m, f=600, tâm (320,240) → (0.08; 0.04; 0.80) m."}
-    ],
-    "examples": [
-      "Apple RoomPlan (2022): RGB + LiDAR iPhone/iPad → room layout (tường, cửa, cửa sổ) + 3D objects parametric → USD/floor plan — thay đo vẽ tay.",
-      "Alpamayo: ảnh nhiều camera + ngữ cảnh → VLM đặc trưng + reasoning → action expert quỹ đạo ứng viên → tầng an toàn; Super 34B (phát triển) vs Edge 2B (trên xe)."
-    ],
-    "pitfalls": [
-      "Dùng relative depth làm metric depth — không có đơn vị mét, không thay nhau được.",
-      "Chọn detector chỉ theo điểm benchmark sạch — RoboBEV cho thấy low light rớt 74% NDS.",
-      "Kỳ vọng 2D occupancy phân biệt vật phía trên đầu — cần 3D voxel.",
-      "Đặt detector 2D lên point cloud không qua pillar/voxel encoding — mất cấu trúc."],
-    "must_remember": [
-      "Đầu ra 3D phải có đơn vị, hệ toạ độ, thời điểm rõ ràng.",
-      "PointPillars = mã hoá đầu vào; CenterPoint = head dự đoán theo tâm — kết hợp được.",
-      "LSS: Lift (depth phân phối) → Splat (gom BEV) → Shoot (tác vụ).",
-      "3D semantic occupancy: mỗi voxel free/occupied + lớp — hình dạng bất kỳ.",
-      "Đánh giá theo điều kiện (đêm, mưa, blur) chứ không chỉ benchmark sạch."
-    ]
-  },
-  {
-    "id": "t4day23",
-    "day": 23,
-    "title": "State Estimation & Object Tracking",
-    "source_file": "n23-state-estimation-tracking.pdf",
-    "total_pages": 96,
-    "summary": "Detector cho box, không cho danh tính. Tracker biến box mỗi khung thành quỹ đạo có ID: ước lượng (Gaussian μ/σ, Bayes filter, Kalman filter: predict — đo — update K = P/(P+R)), độ bất định (covariance, NIS/χ², tuning σa: nhỏ thì trễ, lớn thì jitter), liên kết (gating Mahalanobis, Hungarian vs greedy), quản lý track (n_init, max_age), tracker hiện đại (SORT → DeepSORT −45% ID switch nhờ ngoại hình, max_age 1→30), metric (MOTA, IDF1, HOTA).",
-    "concepts": [
-      {"name": "Detector cho box, tracker cho danh tính", "explain": "Detector thấy từng khung; tracker trả lời: 'đây vẫn là người lúc nãy', người đó đang đi đâu, chắc đến đâu. Người #3 sau cột ở t=1: tracker vẫn đoán vị trí (nét đứt) — max_age cho phép mất dấu vài khung."},
-      {"name": "Gaussian = μ + độ bất định σ", "explain": "Ước lượng N(μ, σ²): μ = 20 m là giá trị, σ = 1.5 m là không chắc (±2σ ≈ 95%). Track giữ cả hai: vị trí VÀ mức tin cậy."},
-      {"name": "Kalman update một chiều", "explain": "K = P/(P+R) — phần khoảng cách dịch về phía phép đo. Dự đoán 10 (P=4), đo 12 (R=1): khoảng cách 2, đi 0.8×2 = 1.6 → x̂ = 11.6, P = 0.8. Tin mô hình (P nhỏ) → K nhỏ; tin cảm biến (R nhỏ) → K lớn."},
-      {"name": "Bayes filter: belief là phân bố", "explain": "Hành lang 20 ô, cửa ở ô 2/6/13, cảm biến đúng 75%, báo nhầm 15%: thấy một cánh cửa → ba ô có cửa cùng sáng lên belief 16% — belief trải trên mọi vị trí, không phải một vị trí."},
-      {"name": "Mô hình chuyển động + tuning σa", "explain": "F: p + v·Δt; Q: cú đẩy không biết trước (không ai đạp ga/phanh cho model biết). σa nhỏ = tin mô hình → trễ ở chỗ tăng tốc; σa lớn = tin cảm biến → jitter. Không giá trị nào tránh cả hai — chọn theo mức chấp nhận."},
-      {"name": "NIS và gating Mahalanobis", "explain": "NIS = d² = Σ(lệch/σ)² theo χ²: 4 chiều ngưỡng 99% = 13.28. Ví dụ: lệch (12, −12, 6, 8) px, σ = (6, 6, 4, 8) → d² = 4+4+2.25+1 = 11.25 → nhận (11.25 < 13.28). Gate loại detection trước khi gán."},
-      {"name": "Liên kết: Hungarian vs greedy", "explain": "Gating: chỉ xét phép đo trong bán kính quanh dự đoán. Hungarian gán toàn cục tối ưu (tổng 9.3, ghép 4/4); greedy gần nhất trước có thể để hai vật cùng giành một phép đo (tổng 13.6, 3/4)."},
-      {"name": "Quản lý track và DeepSORT", "explain": "Detection thừa: người mới hay nhiễu — n_init khung mới sinh track (sinh ngay thì bóng ma có ID). Track không ghép: bị che hay đã đi — max_age (SORT 1 → DeepSORT 30). DeepSORT thêm ngoại hình (appearance): −45% ID switch; người quay lại sau cột giữ đúng ID."},
-      {"name": "Metric tracking", "explain": "MOTA: đếm lỗi (miss/false positive/switch) — một lần đổi ID gần như không làm MOTA đổi. IDF1/HOTA: giữ danh tính. 'Tracker X MOTA cao hơn Y' không có nghĩa X giữ ID tốt hơn — chọn metric theo câu hỏi."}
-    ],
-    "formulas": [
-      {"name": "Kalman gain 1-D", "expr": "K = P/(P + R); x̂⁺ = x̂⁻ + K(z − x̂⁻); P⁺ = (1−K)P", "meaning": "P=4, R=1, đo lệch 2 → K=0.8, x̂ = 11.6, P = 0.8."},
-      {"name": "NIS (Mahalanobis)", "expr": "d² = Σ (lệch/σ)² ~ χ²(k)", "meaning": "4 chiều 99%: 13.28; ví dụ 11.25 → nhận detection."},
-      {"name": "Chuyển động hằng vận tốc", "expr": "F = [[I, Δt·I],[0, I]]", "meaning": "p + v·Δt; Q thêm cú đẩy ½a·Δt² (vị trí) và a·Δt (vận tốc)."}
-    ],
-    "examples": [
-      "Robot sảnh có cột: detector chỉ thấy 76.5% người (cột che) — max_age và ngoại hình giữ ID qua chỗ che.",
-      "AV giờ cao điểm LiDAR: 15% phép đo đúng có điểm < 0.5 — detection thấp điểm, gating tránh gán nhầm."
-    ],
-    "pitfalls": [
-      "Sinh track ngay với mọi detection thừa — bóng ma có ID; cần n_init.",
-      "Xoá track ngay khi mất detection — người khuất sau cột quay lại thành ID mới; cần max_age.",
-      "Dùng greedy thay Hungarian khi vật dày — gán cục bộ tệ hơn toàn cục.",
-      "Chọn tracker theo MOTA rồi hỏi giữ ID — IDF1/HOTA mới đo danh tính.",
-      "Đặt σa cực nhỏ để mượt — trễ ở chỗ tăng tốc; σa cực lớn — jitter."
-    ],
-    "must_remember": [
-      "Tracker = predict (mô hình chuyển động) + liên kết (gate + Hungarian) + update (Kalman).",
-      "K = P/(P+R): chia sẻ tin cậy giữa dự đoán và phép đo.",
-      "NIS theo χ² kiểm tra detection có lọt gate không (4D 99% → 13.28).",
-      "n_init chống bóng ma; max_age giữ ID qua chỗ che; DeepSORT thêm ngoại hình −45% ID switch.",
-      "MOTA đo 'thấy vật'; IDF1/HOTA đo 'giữ đúng người'."
-    ]
-  },
-  {
-    "id": "t4day24",
-    "day": 24,
-    "title": "Sensor Fusion & Motion Prediction",
-    "source_file": "K5-Track4-Lec-day9-for-student.pdf",
-    "total_pages": 87,
-    "summary": "Vì sao hợp nhất cảm biến: mỗi cảm biến một kiểu sai số (camera giàu ngữ nghĩa nhưng 2D, LiDAR 3D chính xác nhưng thưa, radar đo vận tốc Doppler bền thời tiết, GNSS toàn cục vài mét, IMU nhanh nhưng trôi). Fusion pipeline: chiếu (proj), đồng bộ thời gian (Δx = v·Δt), theo dõi (gating + Hungarian), bộ lọc (KF/EKF/UKF/PF), mức trộn early/mid/late. Dự đoán chuyển động: CV/CTRV → mô hình học (LSTM, Wayformer/MTR/QCNet query-based); chấm ADE/FDE/miss rate; đa kịch bản thay trung bình; NIS chẩn đoán.",
-    "concepts": [
-      {"name": "Năm cảm biến, năm kiểu sai số", "explain": "Camera: ảnh RGB — hướng, hình dạng, biển báo; yếu đêm/chói. LiDAR: điểm 3D chính xác khoảng cách; thưa, dội vật trong suốt. Radar: khoảng cách + vận tốc xuyên tâm (Doppler, 77 GHz); bền mưa sương; phân giải góc kém. GNSS: vị trí toàn cục vài mét; mất trong hầm. IMU: 200 Hz nhanh; trôi tích phân."},
-      {"name": "Đồng bộ thời gian trong fusion", "explain": "Dữ liệu cũ 100 ms = vật đã đi chỗ khác: Δx = v·Δt — 50 km/h × 100 ms = 1.39 m; 90 km/h → 2.50 m; 130 km/h → 3.61 m. Gắn dấu thời gian từng phép đo, dự đoán bù về mốc chung."},
-      {"name": "Mức trộn: early / mid / late", "explain": "Early (trộn dữ liệu/đặc trưng sớm): chi phí cao, cần nhiều dữ liệu huấn luyện, mất một cảm biến dễ hỏng toàn bộ. Mid (đặc trưng): suy giảm có thiết kế. Late (hộp/track): chi phí thấp, mỗi sensor chạy riêng — mất một cảm biến vẫn chạy giảm chất lượng; phụ thuộc đồng bộ/calib vừa; dễ kiểm chứng xem hộp từng bên."},
-      {"name": "Chọn bộ lọc: KF/EKF/UKF/PF", "explain": "Tuyến tính → KF (rẻ nhất). Phi tuyến nhẹ-vừa → EKF (xấp xỉ bậc một). Phi tuyến mạnh → UKF (2n+1 sigma points). Nhiều đỉnh/đa giả thuyết → Particle Filter (hàng trăm hạt, chi phí cao). Cả bốn không cần dữ liệu huấn luyện, kiểm chứng được — tốt cho an toàn."},
-      {"name": "Dự đoán chuyển động: mô hình vật lý → học", "explain": "CV (vận tốc không đổi), CA, CTRV (vận tốc + tốc độ quay không đổi) — chính xác ngắn hạn, rẻ, không cần dữ liệu. Mô hình học (LSTM, Transformer query-based: Wayformer/MTR/QCNet — K truy vấn = K 'ý định mẫu', ra K quỹ đạo kèm xác suất p=0.52/0.31/0.09) — giàu ngữ cảnh (làn, đèn, lịch sử), cần dữ liệu."},
-      {"name": "Đa kịch bản thay trung bình", "explain": "Một cú cắt làn: trung bình các tương lai có thể rơi vào giữa hai kịch bản — không kịch bản nào thật. P(giữ làn) 0.55, P(cắt vào làn ta) 0.35 — lập kế hoạch phải tránh MỌI quỹ đạo đủ khả dĩ, không chỉ quỹ đạo số 1. Xác suất tương lai thật xa quỹ đạo đưa > 1.5 m: 45%."},
-      {"name": "Chấm điểm dự đoán: ADE/FDE/MR", "explain": "ADE = trung bình sai lệch mọi bước; FDE = sai lệch bước cuối; miss = FDE > 2 m; MR = tỉ lệ trượt. minADE/minFDE: của quỹ đạo TỐT NHẤT trong K quỹ đạo — K lớn điểm tốt dù K−1 quỹ đạo vô dụng; luôn xem kèm xác suất và Miss Rate."},
-      {"name": "Chẩn đoán lỗi bộ lọc: NIS", "explain": "Ước lượng chậm hơn một nhịp → độ trễ dấu thời gian (so với đồng hồ chung). Hộp trôi dần khi vật xa → calib lệch góc (chiếu LiDAR lên ảnh nhìn vật xa). Bộ lọc quá tự tin dao động khi có phép đo → R/Q quá nhỏ hoặc mô hình sai — kiểm NIS/NEES."}
-    ],
-    "formulas": [
-      {"name": "Lệch do độ trễ dữ liệu", "expr": "Δx = v · Δt", "meaning": "Bảng slide: 50 km/h & 100 ms → 1.39 m; 130 km/h & 200 ms → 7.22 m."},
-      {"name": "ADE / FDE", "expr": "ADE = (1/T)Σ‖ŷ_t − y_t‖; FDE = ‖ŷ_T − y_T‖", "meaning": "Ví dụ K=1: ADE 2.80 m, FDE 6.20 m → miss (FDE > 2 m)."},
-      {"name": "minADE_K", "expr": "minADE_K = min trong K quỹ đạo của ADE", "meaning": "Chỉ cần một quỹ đạo trúng — phải đọc kèm xác suất và Miss Rate."}
-    ],
-    "examples": [
-      "Hộp LiDAR chiếu lên ảnh: lệch calib vài độ hay trễ 100 ms làm hộp trượt xa — vật 50 km/h trễ 100 ms = 1.39 m.",
-      "Cảnh khó gating: Hungarian tổng 9.3 ghép 4/4 vs greedy 13.6 ghép 3/4.",
-      "Xe mất GPS trong hầm: KF/UKF với IMU + odometry — PF nếu đa giả thuyết, không phải KF thuần với GNSS."
-    ],
-    "pitfalls": [
-      "Lấy trung bình các kịch bản tương lai — trung bình không phải kịch bản thật; dùng đa kịch bản kèm xác suất.",
-      "Chỉ đọc minADE_K khi K lớn — một quỹ đạo trúng che K−1 quỹ đạo vô dụng; xem kèm MR.",
-      "Dùng KF cho mô hình phi tuyến mạnh — EKF xấp xỉ kém; UKF/PF.",
-      "Chọn early fusion mặc định — mất một cảm biến hỏng toàn bộ; late fusion vẫn chạy giảm chất lượng.",
-      "Quên bù thời gian khi hợp nhất — trễ 100 ms ở 50 km/h là 1.39 m."
-    ],
-    "must_remember": [
-      "Mỗi cảm biến một kiểu sai số — hợp lại bù cho nhau; không có cảm biến duy nhất tốt mọi điều kiện.",
-      "Δx = v·Δt: đồng bộ thời gian trước khi trộn.",
-      "Early/mid/late: càng muộn càng rẻ, càng dễ kiểm chứng, càng bền khi mất cảm biến.",
-      "Tuyến tính → KF; phi tuyến → EKF/UKF; đa đỉnh → PF.",
-      "Dự đoán: đa kịch bản + xác suất; chấm bằng ADE/FDE/MR, cẩn thận minADE_K."
-    ]
-  },
-  {
-    "id": "t4day25",
-    "day": 25,
-    "title": "Kinematics, Motion Planning & Control",
-    "source_file": "K5-Track4-Lec-day10-for-student.pdf",
-    "total_pages": 83,
-    "summary": "Từ 'xe ở đâu' đến 'xe đi thế nào': động học (bicycle không trượt ngang — đường phải uốn theo bán kính quay; IK tay máy hai nghiệm khuỷu lên/xuống), lập kế hoạch (lưới Dijkstra/A* với heuristic, RRT ngẫu nhiên, Frenet/lane, quintic bậc 5 — jerk 60·D/T³), điều khiển (PID: Kp quá cao lắc, trễ 0.3s vọt lố; pure pursuit; Stanley δ = θe + atan(k·e/v); MPC), ghép nối (nhìn 10 Hz, kế hoạch 8 Hz, điều khiển 50 Hz — tuổi dữ liệu 123 ms ≈ 2.5–4.9 m ở 20 m/s).",
-    "concepts": [
-      {"name": "Động học: xe không trượt ngang", "explain": "Xe bicycle không quay tại chỗ được: đi hai cung ngược chiều, góc lái bị giới hạn — đường phải 'uốn' theo bán kính quay. Chất điểm → bánh vi sai (quay tại chỗ) → bicycle động học → bicycle động lực (lốp trượt): càng phải càng sát thật, càng tốn tính toán. IK tay máy: cùng đầu tay hai tư thế (khuỷu lên/xuống); ngoài tầm |l1−l2|…l1+l2 thì không nghiệm."},
-      {"name": "Lập kế hoạch: lưới và cây", "explain": "Dijkstra/A* chung vòng lặp: lấy ô số nhỏ nhất khỏi hàng đợi ưu tiên; nếu đích → lần ngược ô cha; xét ô kề, cập nhật g. Khác nhau ở con số xếp hạng: Dijkstra dùng g (đã đi, toả mọi hướng); A* dùng g + heuristic h (định hướng đích, đến nhanh hơn). RRT: cây ngẫu nhiên, tốt không gian lớn nhiều ràng buộc."},
-      {"name": "Kế hoạch trong hệ làn: Frenet + quintic", "explain": "Đổi làn bằng đa thức bậc 5 (quintic): độ lệch d(t) êm, đầu cuối đứng yên. Jerk (độ giật, m/s³) giới hạn: jerk_max = 60·D/T³ — D=3.5 m, T=4 s → 3.28 m/s³, gia tốc ngang 1.26 m/s². Đổi làn gấp đôi nhanh (T/2) → jerk ×8. Frenet: toạ độ theo đường giữa làn (s, d) — Hybrid A* cho xe tải đỗ chắn làn (bản đồ chiếm dụng + động học)."},
-      {"name": "Điều khiển bám đường", "explain": "PID: δ theo sai số P + tích I + vi phân D — cùng đường đổi núm: Kp 0.12/Kd 0.12 bám tốt (max|cte| 0.19 m, ổn định); Kp cao → lắc; trễ 0.3 s → vọt lố 19%. Pure pursuit: đuổi điểm mục tiêu phía trước. Stanley (thắng DARPA 2005): δ = θe + atan(k·e/v) — sai số hướng + lệch ngang bánh trước; max|cte| 0.50 m, vọt lố 4%. MPC: tối ưu quỹ đạo với ràng buộc, đắt nhất."},
-      {"name": "Ghép nối planner + controller: ba nhịp", "explain": "Nhìn 10 Hz → lập kế hoạch 8 Hz → điều khiển 50 Hz: tay luôn dùng kế hoạch đã hơi cũ — tuổi dữ liệu trung bình ≈ 123 ms, tệ nhất ≈ 245 ms; ở 20 m/s là 2.5–4.9 m (chưa kể tính toán + chấp hành). Lỗi 'đường đẹp xe lắc': thường ở núm controller (Kp/trễ), không phải đường vẽ."},
-      {"name": "Quy tắc chọn công cụ", "explain": "Không gian hẹp nhiều ràng buộc động học → Hybrid A*. Đổi làn đường cao tốc → Frenet/quintic mượt. Robot vi sai trong nhà → lưới + A* là đủ. Bám đường trễ lớn → tăng dự đoán (MPC) hoặc giảm tốc."}
-    ],
-    "formulas": [
-      {"name": "Jerk đổi làn quintic", "expr": "jerk_max ≈ 60·D/T³", "meaning": "D=3.5 m, T=4 s → 3.28 m/s³; T giảm còn 2 s → jerk ×8 = 26.2 m/s³."},
-      {"name": "Stanley steering", "expr": "δ = θe + atan(k·e/v)", "meaning": "θe sai số hướng, e lệch ngang bánh trước, k hệ số, v tốc độ — v lớn thì sửa ngang yếu đi."},
-      {"name": "Tuổi dữ liệu tầng ghép", "expr": "tuổi ≈ (1/Hz_nhìn) + (1/Hz_kế_hoạch) + (1/(2·Hz_điều_khiển))", "meaning": "10 + 8 + 50 Hz → ~123 ms trung bình, 245 ms tệ nhất; 20 m/s → 2.5–4.9 m."},
-      {"name": "A* xếp hạng", "expr": "f(n) = g(n) + h(n)", "meaning": "g đã đi + heuristic còn lại; Dijkstra chỉ g; h admissible đảm bảo tối ưu."}
-    ],
-    "examples": [
-      "Xe đổi làn cùng đường, đổi ba núm: PID Kp=0.12/Kd=0.12 bám tốt max|cte| 0.19 m; Kp cao lắc; trễ 0.3 s vọt lố 19%.",
-      "IK hai khớp: mục tiêu (1.00; 1.10) → khuỷu lên (10°, 91°) hoặc khuỷu xuống (85°, −91°).",
-      "Đường đổi làn đẹp nhưng xe lắc — kiểm tra trước: Kp quá cao, độ trễ, nhiễu đo (không phải đường vẽ)."
-    ],
-    "pitfalls": [
-      "Vẽ đường không xét động học — bicycle không trượt ngang, đường gấp khúc không bám được.",
-      "Đổi làn gấp đôi nhanh mà không tính jerk — jerk ∝ 1/T³, xe giật ×8.",
-      "PID Kp cao khi tăng tốc — lắc; kiểm tra trước núm Kp và trễ.",
-      "Tin tuổi dữ liệu bằng không — 123 ms ở 20 m/s là 2.5 m 'xe đang ở đâu khác'.",
-      "Dùng Dijkstra khi biết đích — A* với heuristic đến nhanh hơn nhiều."],
-    "must_remember": [
-      "Động học đặt ràng buộc: bicycle không trượt ngang → đường phải uốn theo bán kính quay.",
-      "Dijkstra dùng g; A* dùng g + h — khác nhau ở con số xếp hạng.",
-      "Quintic đổi làn: jerk_max ≈ 60·D/T³ — chậm ra là êm.",
-      "PID lắc → kiểm Kp/trễ; Stanley δ = θe + atan(k·e/v); MPC đắt nhất nhưng xử lý ràng buộc.",
-      "Ba nhịp nhìn 10 / kế hoạch 8 / điều khiển 50 Hz — tay luôn dùng kế hoạch cũ ~123 ms."
-    ]
-  },
-  {
-    "id": "t4day26",
-    "day": 26,
-    "title": "Vision-Language Models & Vision-Language-Action",
-    "source_file": "1-Bai-giang-Ngay26-Buoi11-VLM-VLA.pdf",
-    "total_pages": 37,
-    "summary": "Tám mô hình dễ nhớ: (1) VLM = vision encoder (ảnh 16×16 → token, projector gộp 2×2 ô) + LLM; (2) grounding pixel → 3D: X = (u−cx)·Z/fx; (3) huấn luyện VLA từ dữ liệu hành động; (4) phép thử ảnh đen — VLM 59.5% đúng khi ảnh đen (đoán từ gợi ý câu hỏi, không nhìn); (5) học từ demo — ba lỗi: lệch thời gian, chia ngẫu nhiên từng khung, không khớp robot; (6) VLA ra chuỗi hành động (khác VLM in JSON toạ độ); (7) ba nhịp VLM vài lần/s, VLA 5–10 lần/s, controller hàng trăm lần/s (chunk 4 bước × 100 ms chạy 2 bước = 5 lần/s); (8) giám sát: độ bất định + guard, người cầm lái giành/trả quyền.",
-    "concepts": [
-      {"name": "Bức tranh lớn: câu nói đi qua ba tầng", "explain": "Câu của người dùng + ảnh camera → VLM (nhìn + đọc, vài lần/s) → box trong ảnh (mô hình grounding) → điểm 3D (pixel + độ sâu) → VLA (ra đoạn hành động, 5–10 lần/s) → guard (kiểm trước khi chạy, từ chối nếu vi phạm) → bộ điều khiển (IK, PID, hàng trăm lần/s) → tay máy motor sáu khớp. Người cầm lái giành quyền khi nguy hiểm, xong việc trả quyền cho VLA."},
-      {"name": "Bốn khối, bốn kiểu đầu ra", "explain": "LLM: chữ → chữ (chia câu thành 3 bước). VLM: ảnh + chữ → chữ hoặc box (khoanh carton đỏ tầng 2). VLA: ảnh + lệnh + trạng thái robot → hành động (đoạn dịch đầu kẹp + lệnh kẹp). Bộ điều khiển: hành động mục tiêu + trạng thái → tín hiệu motor (IK, PID). VLM in JSON toạ độ gói hàng CHƯA phải VLA — VLA phải học trên dữ liệu hành động; toạ độ chỉ là đích đến."},
-      {"name": "Mô hình 1 — ảnh thành chữ", "explain": "Ảnh cắt ô 16×16 px → vision encoder mỗi ô thành dãy số → projector gộp 2×2 ô thành 1 token → LLM đọc token ảnh + token chữ → trả lời từng chữ. Vị trí cũng phải 'nói ra' trong text. Box Qwen3-VL (250, 100, 500, 400) trên ảnh 640×480: nhân tỉ lệ về pixel thật."},
-      {"name": "Mô hình 2 — grounding pixel → 3D", "explain": "X = (u − cx)·Z/fx, Y = (v − cy)·Z/fy. fx = fy = 600 px, tâm (320, 240), pixel (380, 270), Z = 0.8 m → X = 0.08 m, Y = 0.04 m → điểm (0.08; 0.04; 0.80) m trong hệ camera. Cẩn thận: tâm box có thể rơi khe giữa hai gói hoặc lên vật che — lấy nhiều mẫu độ sâu trên mặt gói nhìn thấy."},
-      {"name": "Mô hình 4 — phép thử ảnh đen", "explain": "Ảnh ô đen (không có gì để nhìn): mô hình vẫn đúng 59.5% (đoán bừa 3 lựa chọn ≈ 33%) — mô hình chủ yếu đoán từ gợi ý trong câu hỏi, không phải từ ảnh. Chữ trôi chảy ≠ đã nhìn. Cảnh: có vật (tìm ra), vắng vật (trả lời 'không có'), nhập nhằng (hai vật cùng khớp → hỏi lại). JSON đúng khuôn ≠ nội dung đúng."},
-      {"name": "Mô hình 5 — ba lỗi dữ liệu demo", "explain": "Lệch thời gian: lệnh đóng kẹp ghép với khung ảnh sớm vài trăm ms → robot đóng kẹp khi còn cách gói. Chia dữ liệu sai: chia ngẫu nhiên từng khung → khung gần giống nhau ở hai tập → điểm cao giả; chia theo episode. Không khớp robot: kho chung >1 triệu episode từ 22 kiểu robot, hệ trục/camera khác → phải tinh chỉnh trên robot mình. Lệch một chút → tư thế lạ (lệch cộng dồn)."},
-      {"name": "Mô hình 7 — ba nhịp ba tầng", "explain": "VLM vài lần/s (nhìn + suy luận nặng); VLA 5–10 lần/s; bộ điều khiển hàng trăm lần/s. Chunk: dự đoán 4 bước × 100 ms, chạy 2 bước rồi dự đoán lại → 5 lần mỗi giây (2 bước × 100 ms = 200 ms). VLA 'chunk' để che độ trễ suy luận."},
-      {"name": "Mô hình 8 — độ bất định + guard", "explain": "Độ bất định bắt: mẫu chỉ mỗi hướng một kiểu (có, nhưng chỉ khi sắp va chạm); mọi mẫu cùng giật mạnh một bước — không bắt được (vẫn đồng thuận) → guard bắt (quá nhanh). Ảnh đã cũ: bất định không bắt → guard bắt (quan sát cũ). Guard chỉ được dùng cảm biến: cảm biến ước vật cản nhỏ hơn thật → guard đúng luật vẫn để va chạm; margin lớn hơn an toàn hơn. Người cầm lái giành quyền (→) rồi trả quyền (↑ dạy)."}
-    ],
-    "formulas": [
-      {"name": "Pixel → 3D (grounding)", "expr": "X = (u − cx)·Z/fx; Y = (v − cy)·Z/fy", "meaning": "f=600, tâm (320,240), pixel (380,270), Z=0.8 m → (0.08; 0.04; 0.80) m."},
-      {"name": "Nhịp chunk VLA", "expr": "tần_suất = số_bước_chạy / (số_bước_chunk × chu_kỳ_bước)", "meaning": "Chạy 2 bước trong chunk 4 bước × 100 ms → 2/0.4s = 5 Hz."},
-      {"name": "Box tỉ lệ", "expr": "pixel = (giá_trị / 1000) × (W hoặc H)", "meaning": "Box (250,100,500,400) chuẩn hoá /1000 trên 640×480 → (160, 48, 320, 192) px."}
-    ],
-    "examples": [
-      "Hỏi nhanh: VLM in JSON toạ độ gói hàng — chưa là VLA (chỉ đích đến, chưa học dữ liệu hành động).",
-      "Phép thử ảnh đen: 59.5% đúng khi ảnh đen vs 33% đoán bừa — chứng minh model đọc gợi ý câu hỏi hơn là nhìn ảnh.",
-      "Chia ngẫu nhiên từng khung → điểm cao giả; phải chia theo episode (một lần demo liên tục)."
-    ],
-    "pitfalls": [
-      "Gọi VLM xuất toạ độ là VLA — VLA phải học trên dữ liệu hành động.",
-      "Tin JSON đúng khuôn là đúng nội dung — có thể ghi 'kẹp ở giây 47' cho việc chưa xảy ra.",
-      "Chia tập theo khung thay vì episode — leakage, điểm giả cao.",
-      "Không gắn dấu thời gian khi ghép lệnh-ảnh — lệch vài trăm ms, robot đóng kẹp sớm.",
-      "Tin guard đúng luật là an toàn tuyệt đối — cảm biến ước vật nhỏ hơn thật; cần margin.",
-      "Lấy một mẫu độ sâu tại tâm box — tâm có thể rơi khe/vật che; lấy nhiều mẫu trên mặt nhìn thấy."
-    ],
-    "must_remember": [
-      "Bốn khối: LLM (chữ→chữ), VLM (ảnh+chữ→chữ/box), VLA (→hành động), controller (→tín hiệu motor).",
-      "Ba nhịp: VLM vài lần/s · VLA 5–10 lần/s · controller hàng trăm lần/s.",
-      "Phép thử ảnh đen: chữ trôi chảy không chứng minh model đã nhìn ảnh.",
-      "Chia dữ liệu demo theo episode, không theo khung; gắn dấu thời gian khớp lệnh-ảnh.",
-      "Cần cả độ bất định lẫn guard — mỗi cái bắt một kiểu lỗi; người cầm lái giành rồi trả quyền."
-    ]
-  }
+ {
+  "id": "t4day16",
+  "day": 16,
+  "title": "Neural Network Foundation",
+  "source_file": "K5-Track4-Lec-day1-for-student.pdf",
+  "total_pages": 107,
+  "summary": "Học là tối ưu hoá: mạng nơ-ron là 'núm vặn' (tham số θ) tối thiểu hoá loss J; gradient descent w ← w − η·∂J/∂w; backprop = chain rule cho cả mạng (một backward cho mọi gradient, đổi bằng bộ nhớ activation); loss mã hoá giả định về nhãn (softmax + cross-entropy, MSE, focal); optimizer (SGD → Momentum → RMSProp → Adam/AdamW), init, regularization, augmentation; chẩn đoán trước khi train lâu: loss bước 0 ≈ ln C, overfit một batch, gradient check.",
+  "concepts": [
+   {
+    "name": "Học = tối ưu hoá",
+    "explain": "Cách 1 viết quy tắc (40 dòng if-else, mỗi loại hàng mới phải viết lại) vs Cách 2 để máy học: đưa 5,000 kiện đã dán nhãn, máy tự tìm núm vặn θ sao cho đoán đúng nhất — tức tối thiểu hoá loss J(θ). Learning rate η là độ dài mỗi sải bước. Gradient ∇J là hướng lên dốc nhất; muốn J giảm thì đi theo −∇J."
+   },
+   {
+    "name": "Hồ sơ vụ việc #1 — mất tích 10%",
+    "explain": "Robot nhận biển STOP, MLP 3072→128→10, SGD lr 0.1, batch 64. Sau 2000 bước accuracy kẹt 10% (đoán bừa 1/10), loss = ln 10 ≈ 2.303. Ba nhóm nghi phạm: dữ liệu (nhãn lệch, trộn sai), mạng (quá nhỏ, quên phi tuyến), vòng lặp huấn luyện (quên zero_grad, quên update, lr sai). Phép kiểm loại nhiều nghi phạm nhất trước khi train lâu."
+   },
+   {
+    "name": "Một bước gradient descent bằng số",
+    "explain": "J = w², w₀ = 3, η = 0.1: dốc ∂J/∂w = 2w = 6 → bước η·dốc = 0.6 → w mới = 3 − 0.6 = 2.4 → J từ 9 xuống 5.76. Quy tắc: w ← w − η·∂J/∂w."
+   },
+   {
+    "name": "Vì sao cần phi tuyến",
+    "explain": "W₂(W₁x) = (W₂W₁)x — xếp bao nhiêu lớp tuyến tính vẫn là một đường thẳng. ReLU/GELU/SiLU thêm 'khúc gãy'; đủ khúc gãy thì xấp xỉ đường cong bất kỳ. Ngày nay thay sigmoid vì σ′ ≤ 0.25 góp phần vanishing gradient."
+   },
+   {
+    "name": "Backprop = chain rule",
+    "explain": "Bánh răng: dC/dA = dB/dA · dC/dB — nhân các đạo hàm cục bộ dọc đường u → z → ŷ → J. Chi phí: một forward + một backward cho MỌI gradient (≈3 lần forward), trong khi nhích từng núm cần N+1 lần forward (mạng 400k tham số: 1.1 giờ vs 30 ms — chênh ~132,000×). Đổi lại: tốn bộ nhớ giữ activation."
+   },
+   {
+    "name": "Softmax & cross-entropy",
+    "explain": "Softmax: pᵢ = e^{zᵢ}/Σⱼe^{zʲ} — điểm thô (logit) thành xác suất cộng bằng 1; chỉ hiệu giữa các điểm mới có nghĩa (cộng 5 vào mọi logit không đổi xác suất). Cross-entropy L = −ln p_đúng phạt tự tin sai rất mạnh: p ≈ 0 thì gradient ≈ −1. MSE với nhãn phân lớp 'tắt tiếng' khi p ≈ 0 vì ∝ (p−y)·p(1−p)."
+   },
+   {
+    "name": "Loss bước 0 ≈ ln C",
+    "explain": "Mạng vừa khởi tạo với C lớp có loss ≈ ln C (C=10 → 2.303) — chữ ký của mạng chưa học. Loss ≫ ln C: logit khởi tạo quá lớn, nhãn lệch, loss sai. Loss ≪ ln C: rò rỉ nhãn vào đầu vào hoặc đang tính loss trên batch đã học."
+   },
+   {
+    "name": "Optimizer: ba người xuống núi",
+    "explain": "SGD: đơn giản, ít bộ nhớ, tổng quát tốt khi chỉnh kỹ; nhạy η, chậm trong thung lũng hẹp. Momentum: có quán tính. RMSProp: thang riêng từng tham số (chia √E[g²]), AdaGrad cộng dồn g² mãi nên bước teo dần. Adam = Momentum + RMSProp; AdamW tách weight decay khỏi gradient (trừ thẳng λw) — L2 trong Adam bị chia √v làm tham số dốc gắt bị kéo yếu hơn."
+   },
+   {
+    "name": "Lịch LR, weight decay, regularization",
+    "explain": "Decay giảm η dần = thu nhỏ bước nhảy để nằm yên ở đáy. Warmup tăng η từ từ lúc đầu (lợi ích ở mạng lớn). Weight decay = lò xo kéo trọng số về 0 chống học vẹt: lò xo yếu học thuộc nhiễu, quá cứng mô hình phẳng lì. Overfit: train loss ≈ 0 nhưng val bùng nổ (đa thức bậc 11 trên 12 điểm)."
+   },
+   {
+    "name": "Ba xét nghiệm trước khi train lâu",
+    "explain": "(1) Loss bước 0 ≈ ln C — kiểm tra setup loss/nhãn; (2) Overfit một batch nhỏ — mạng có học được gì không (không chứng minh tổng quát); (3) Gradient check — so gradient tính tay với autograd. Quên zero_grad: gradient cộng dồn, loss nổ (không đứng yên ở 2.30 — loại nghi phạm này trong hồ sơ #1)."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Cập nhật gradient descent",
+    "expr": "w ← w − η · ∂J/∂w",
+    "meaning": "w₀=3, J=w², η=0.1: dốc 6, bước 0.6, w=2.4, J: 9→5.76."
+   },
+   {
+    "name": "Loss bước 0 của mạng chưa học",
+    "expr": "J₀ ≈ ln C",
+    "meaning": "C=10 lớp → 2.303. Đây là chữ ký của mạng đoán mò; nếu sau 2000 bước vẫn 2.30 thì mạng không học."
+   },
+   {
+    "name": "Softmax",
+    "expr": "pᵢ = e^{zᵢ} / Σⱼ e^{zʲ}",
+    "meaning": "z=(2,1,0.1,−1) → p=(0.638, 0.235, 0.095, 0.032). Cộng cùng số vào mọi z không đổi kết quả."
+   },
+   {
+    "name": "Cross-entropy",
+    "expr": "L = −ln p_đúng",
+    "meaning": "p đúng = 0.1 → L = 2.303; p = 0.638 → L ≈ 0.45."
+   },
+   {
+    "name": "Chi phí backprop vs naive",
+    "expr": "backprop ≈ 3× forward; naive = (N+1)× forward",
+    "meaning": "N = 394,634 tham số → 132,703× chậm hơn. Vì sao cả ngành đứng trên backprop."
+   },
+   {
+    "name": "AdamW update",
+    "expr": "w ← w − η( m̂/(√v̂+ε) + λw )",
+    "meaning": "Tách weight decay λw khỏi adaptive scale; λ ≈ 0.01–0.1."
+   }
+  ],
+  "examples": [
+   "Băng chuyền kho: mỗi kiện 5 số (cân nặng, độ cứng, dài...). Cách 1: 40 dòng if-else, quy tắc chồng nhau không ai biết cái nào thắng. Cách 2: 5,000 kiện dán nhãn, máy tự tìm núm vặn.",
+   "Vote trong slide: gradient ∂J/∂v (trọng số v: h₂→ŷ) = δ_out × h₂ = 0.0368 × 0.5781 ≈ 0.0213 — 'nhận δ của nơ-ron bên phải, gửi output của nơ-ron bên trái'.",
+   "PyTorch: loss.backward() lần 2 không zero_grad → w.grad = 60 (30 cộng dồn thêm 30).",
+   "Đa thức bậc 3 trên 12 điểm: train 0.0459, val 0.047 — gần đúng quy luật. Bậc 11: train ≈ 0, val bùng nổ — học thuộc nhiễu."
+  ],
+  "pitfalls": [
+   "Chọn loss sai giả định nhãn: MSE cho phân lớp = gradient tắt tiếng khi model tự tin sai (p≈0).",
+   "Tin train loss = 0 là hoàn hảo — đa thức bậc cao học thuộc nhiễu, val bùng nổ.",
+   "Quên zero_grad() giữa các bước — gradient cộng dồn, loss nổ.",
+   "Đặt L2 trong loss khi dùng Adam — weight decay bị chia √v không công bằng; dùng AdamW.",
+   "Kỳ vọng loss bước 0 ≈ 0 — đúng ra ≈ ln C; lệch xa ln C là dấu hiệu nhãn lệch/rò rỉ.",
+   "Kẹt accuracy 10% mà đổi model/đụng dữ liệu bừa — chưa chạy ba xét nghiệm (loss bước 0, overfit batch, gradient check)."
+  ],
+  "must_remember": [
+   "Huấn luyện lặp: forward → loss → backward → update; w ← w − η·∂J/∂w.",
+   "Backprop = chain rule cho cả mạng; một backward cho mọi gradient, đổi bằng bộ nhớ activation.",
+   "Chọn loss là chọn điều bạn tin về nhãn: cross-entropy cho nhãn rời rạc, MSE cho nhãn liên tục nhiễu Gauss, focal cho mất cân bằng lớp.",
+   "Loss bước 0 ≈ ln C — con số 2.30 (10 lớp) là chữ ký của mạng chưa học được gì.",
+   "Chẩn đoán trước khi train lâu: loss bước 0, overfit một batch, gradient check."
+  ]
+ },
+ {
+  "id": "t4day17",
+  "day": 17,
+  "title": "Neural Network Architectures (Tích chập, Hồi quy, Attention)",
+  "source_file": "n17-nn-architectures.pdf",
+  "total_pages": 60,
+  "summary": "Mỗi cấu trúc dữ liệu có một họ kiến trúc khớp: lưới ảnh → convolution (locality, translation equivariance); chuỗi → recurrence (RNN/LSTM, gating, vanishing/exploding theo ρᵏ); tập không thứ tự → attention (Q/K/V, ViT); state space (Mamba, selective Δ); diffusion sinh ảnh (số step đổi latency). Chọn backbone bằng số đo trên máy đích (accuracy nhiều seed, p50/p95 ms), không phải bảng FLOPs.",
+  "concepts": [
+   {
+    "name": "Ba kiểu cấu trúc dữ liệu trong một khung hình",
+    "explain": "Lưới không gian: điểm ảnh cạnh nhau liên quan nhau → tích chập. Chuỗi thời gian: một khung không nói người đang bước ra hay đứng lại → hồi quy. Tập không thứ tự: đổi thứ tự vật thể/điểm LiDAR vẫn là cùng cảnh → attention."
+   },
+   {
+    "name": "Inductive bias — giả định đặt sẵn vào mạng",
+    "explain": "CNN được cho sẵn locality + translation equivariance nên học nhanh với ít dữ liệu; ViT thiếu hai giả định này, phải tự học từ dữ liệu (Dosovitskiy 2020: 'do not generalize well when trained on insufficient amounts of data'). Đổi lại ViT linh hoạt hơn, không cài cắm locality."
+   },
+   {
+    "name": "Tích chập: ít tham số, nhiều phép nhân",
+    "explain": "Ảnh 224×224×3 = 150,528 số. Lớp conv 3×3 64→64 chỉ có 3·3·64·64 = 36,864 tham số nhưng được dùng lại 3,136 vị trí → 115.6M MAC ≈ MLP lớp đầu (150.5M). Receptive field lớn dần theo chiều sâu; residual (ResNet) giúp mạng sâu: plain-34 lỗi cao hơn plain-18 (+0.60), có residual lỗi giảm 2.85 điểm."
+   },
+   {
+    "name": "Hồi quy và gating",
+    "explain": "RNN giữ state qua thời gian: ‖∂hₜ/∂h_{t−k}‖ ≤ ρᵏ — ρ<1 chắc chắn vanishing (0.95⁵⁰ ≈ 5.2·10⁻³), ρ>1 cho phép nổ (1.15⁵⁰ ≈ 117). LSTM/GRU thêm gate (input/forget/output) để chọn ghi-giữ-quên; sigmoid sâu là nguồn vanishing (lab N16: lớp đầu ~10⁻⁴)."
+   },
+   {
+    "name": "Attention: Q/K/V",
+    "explain": "Mỗi token nói ba điều qua WQ, WK, WV: tôi tìm gì (query), tôi là gì (key), tôi đưa gì (value). Khớp = tích vô hướng q·k; softmax chọn trộn value bao nhiêu. Patch người đi bộ hỏi 'mép đường ở đâu' — key của vạch kẻ khớp nhất → value của vạch kẻ trộn vào nhiều nhất."
+   },
+   {
+    "name": "State space (Mamba) và diffusion",
+    "explain": "Mamba: selective — Δ, B, C là hàm của input nên state biết lúc nào ghi, lúc nào giữ (Selective Copying 99.8% vs S4 56.4%). Diffusion: sinh ảnh bằng nhiều bước khử nhiễu; latency = số step × một lần chạy (200 → 20 steps: 2.91s → 0.28s, 5 steps thì nhòe)."
+   },
+   {
+    "name": "Báo cáo chọn backbone",
+    "explain": "Bốn phần: kết luận (B chính xác hơn A 0.7 điểm, p95 dưới 40ms), bằng chứng (accuracy ± std 3 seed; p50/p95 ms trên thiết bị đích), rủi ro (chênh cỡ 1 std; license weights), đề xuất (chọn B; ngân sách dưới 34ms thì về A). 'Đừng gửi bảng FLOPs.'"
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Tham số & MAC của lớp conv",
+    "expr": "tham số = k·k·C_in·C_out; MAC = H·W·C_out·(k·k·C_in)",
+    "meaning": "Conv 3×3, 64→64 trên 56×56: 36,864 tham số; 115.6M MAC — ít tham số, nhiều phép nhân."
+   },
+   {
+    "name": "Cận trên vanishing/exploding RNN",
+    "expr": "‖∂hₜ/∂h_{t−k}‖ ≤ ρᵏ, ρ = γ·max σ(W_hh)",
+    "meaning": "0.95⁵⁰ ≈ 5.2·10⁻³ (tắt); 1.15⁵⁰ ≈ 117 (nổ). Vanishing chắc chắn khi ρ<1."
+   },
+   {
+    "name": "Attention score",
+    "expr": "score(q,k) = q·k; trộn = softmax(score) · V",
+    "meaning": "Token nào key khớp query nhất thì value được trộn nhiều nhất."
+   },
+   {
+    "name": "Latency diffusion",
+    "expr": "latency ≈ số_step × thời_gian_một_lần_chạy",
+    "meaning": "200 steps = 2.91s; 20 steps = 0.28s gần như không mất chất lượng; 5 steps nhòe."
+   }
+  ],
+  "examples": [
+   "Báo cáo backbone mẫu: 'B chính xác hơn A 0.7 điểm, p95 dưới ngân sách 40 ms — accuracy 92.8 ± 0.6 (3 seed) vs 92.1 ± 0.5; p50/p95: 27/34 vs 21/25 ms — chọn B; ngân sách dưới 34 ms thì về A.'",
+   "GTSRB 43 lớp biển báo (Stallkamp 2012) — lab cấm CNN ngày N16 để thấy vanishing trên MLP; N17 mới mở CNN."
+  ],
+  "pitfalls": [
+   "So sánh model bằng bảng FLOPs — FLOPs không phải ms; phải đo trên phần cứng đích đúng batch/imgsz.",
+   "Chọn ViT cho dataset nhỏ — thiếu inductive bias, tổng quát kém khi dữ liệu không đủ.",
+   "Chạy RNN sâu với sigmoid — vanishing gradient theo ρᵏ; cần gate (LSTM/GRU) hoặc residual.",
+   "So sánh hai model chỉ 1 seed — chênh cỡ 1 độ lệch chuẩn là chưa kết luận được."
+  ],
+  "must_remember": [
+   "Lưới → conv; chuỗi → recurrence; tập → attention: giả định về dữ liệu đặt sẵn vào mạng để gradient khỏi học lại điều ta đã biết.",
+   "Conv: ít tham số (dùng lại trọng số), nhiều phép nhân.",
+   "CNN có sẵn locality + translation equivariance; ViT phải tự học chúng từ dữ liệu.",
+   "Q/K/V: query tìm gì, key là gì, value đưa gì; khớp bằng tích vô hướng.",
+   "Báo cáo kiến trúc: kết luận → bằng chứng (nhiều seed, ms trên máy đích) → rủi ro → đề xuất."
+  ]
+ },
+ {
+  "id": "t4day18",
+  "day": 18,
+  "title": "2D Perception: Detection, Segmentation, Keypoints",
+  "source_file": "n18-2d-perception.pdf",
+  "total_pages": 63,
+  "summary": "Sáu kiểu đầu ra trên cùng một ảnh: classification (1 nhãn), detection (N box + class + score, metric AP/mAP), semantic (nhãn từng pixel, mIoU), instance (mask riêng từng vật, mask AP), panoptic (class + id từng pixel, PQ), keypoint (N×K điểm, OKS-AP). Backbone + neck (FPN) + ba head. Dense detection: dự đoán mọi vị trí rồi lọc (focal loss, NMS); SAM gán nhãn mask bằng prompt box; heatmap vs regression cho keypoint.",
+  "concepts": [
+   {
+    "name": "Sáu kiểu đầu ra",
+    "explain": "Classification: C điểm class → accuracy. Detection: N×(box, class, score) — N không biết trước, đó là cái khó → AP, mAP. Semantic: H×W nhãn → mIoU. Instance: N×(mask, class, score) → mask AP. Panoptic: H×W×(class, id) → PQ. Keypoint: N×K×(x, y, conf) → OKS-AP."
+   },
+   {
+    "name": "Backbone, neck, head",
+    "explain": "Backbone (ResNet, ConvNeXt, ViT — N17) trích đặc trưng; neck (FPN, stride 8/16/32) gộp multi-scale; head: box head (class + 4 số mỗi vị trí), mask head (upsample về từng pixel), point head (K heatmap hoặc 2K số)."
+   },
+   {
+    "name": "Dense detection & hai trục độc lập",
+    "explain": "Dự đoán tại mọi vị trí từ feature map rồi lọc. Hai trục độc lập: số giai đoạn (one-stage/two-stage) và cách gán anchor. 'Model dùng anchor ⇒ two-stage' là SAI — anchor và số giai đoạn là hai lựa chọn riêng. Two-stage (Faster R-CNN): RPN sinh 300–1,000 proposal → RoIAlign 7×7 → head phân loại + chỉnh box lần hai."
+   },
+   {
+    "name": "Focal loss và NMS",
+    "explain": "Hàng nghìn mẫu nền dễ lấn át vài vật thật. Focal loss FL = −α(1−p_t)^γ·log(p_t): γ=2 làm mẫu đã đúng 99% đóng góp ít đi 10,000 lần (bài gốc chọn γ=2, α=0.25); γ=5 thì cả mẫu khó vừa cũng bị压 ít. NMS rút gọn còn một box mỗi vật; NMS hỏng với vật chồng nhau thật (đè lên nhau)."
+   },
+   {
+    "name": "Mask: semantic/instance/panoptic + SAM",
+    "explain": "Backbone thu nhỏ để hiểu ngữ cảnh; mask head phóng to không mất biên (upsample + skip connection). SAM: encoder nặng chạy một lần mỗi ảnh, decoder nhẹ chạy mỗi prompt — prompt bằng box ổn định (IoU ≈ 0.99), prompt bằng điểm dễ trúng mảnh nhỏ (IoU ≈ 0.00). Pipeline tự gán nhãn dùng box của detector làm prompt."
+   },
+   {
+    "name": "Keypoint: heatmap vs regression",
+    "explain": "Heatmap định vị trên lưới (một ô = 4×4 px, argmax sai tới 2 px mỗi trục — quantization floor) nhưng dễ supervise. Regression ra thẳng (x, y): rẻ, không có quantization floor, nhưng target thưa khó học; loss mới (RLE) gần như bắt kịp."
+   },
+   {
+    "name": "Đo detection: AP và mAP",
+    "explain": "AP50 cao hơn nhưng mAP@[.5:.95] thấp hơn = model tìm được vật nhưng box kém khít hơn (nới lỏng ngưỡng IoU 0.5 thì tốt, siết chặt 0.5–0.95 thì kém). IoU là thước đo box trùng khớp; mAP trung bình AP theo lớp."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Focal loss",
+    "expr": "FL(p_t) = −α(1 − p_t)^γ · log(p_t)",
+    "meaning": "γ=2, α=0.25: mẫu dễ p_t=0.99 giảm 10,000 lần so với CE; p_t=0.5 giảm ÷4."
+   },
+   {
+    "name": "Số dự đoán thô của dense detector",
+    "expr": "số_box_thô = Σ (H/s × W/s) × A",
+    "meaning": "Từ các stride (8/16/32) và số anchor A mỗi vị trí — một người thật có thể nhận 50 box: đó là thiết kế, không phải lỗi."
+   },
+   {
+    "name": "IoU",
+    "expr": "IoU = diện_tích_giao / diện_tích_hợp",
+    "meaning": "Thước đo box/mask trùng khớp; ngưỡng trong AP50 vs AP@[.5:.95]."
+   }
+  ],
+  "examples": [
+   "Camera cổng nhà máy cần biết: bao nhiêu người (detection), ai không đội mũ (class trong box), ai vừa ngã (keypoint + diễn biến thời gian) — một model hay ba tùy bài toán.",
+   "Người đi bộ nhận 50 box từ detector: đó là thiết kế dense prediction; lọc bằng score + NMS."
+  ],
+  "pitfalls": [
+   "Kết luận 'có anchor ⇒ two-stage' — hai trục độc lập (YOLO one-stage có anchor; anchor-free two-stage tồn tại).",
+   "Dùng SAM prompt bằng điểm giữa box — trúng mảnh nhỏ IoU ≈ 0; dùng box prompt.",
+   "Chỉ đọc mAP50 — model bỏ sót vật ở ngưỡng IoU siết; xem mAP@[.5:.95].",
+   "Lật ảnh để augment khi nhãn chứa hướng (biển rẽ trái, chữ) — lật xong nhãn sai.",
+   "COCO không có lớp mũ bảo hộ mà đợi có sẵn — dùng SAM + box prompt tự tạo nhãn mask."
+  ],
+  "must_remember": [
+   "Output có kích thước thay đổi (N không biết trước) là cái khó của detection.",
+   "Focal loss giải quyết mất cân bằng nền/vật; NMS gộp box trùng — hỏng với vật chồng thật.",
+   "Semantic = nhãn từng pixel; instance = mask từng vật; panoptic = class + id từng pixel.",
+   "SAM: encoder một lần mỗi ảnh, decoder mỗi prompt; box prompt ổn định hơn điểm.",
+   "Heatmap dễ học nhưng có quantization floor; regression rẻ nhưng target thưa."
+  ]
+ },
+ {
+  "id": "t4day19",
+  "day": 19,
+  "title": "Data-Centric AI & Data Pipelines",
+  "source_file": "Bai-giang-Ngay19-Buoi04-VinUni-Track04.pdf",
+  "total_pages": 25,
+  "summary": "Data-centric AI: giữ mô hình, sửa dữ liệu (vs model-centric). 6 bước: thu thập (đếm lần quay, không chỉ khung hình — 24,000 khung ngày vs 200 khung đêm từ 3 lần quay ≈ 3 cảnh), gán nhãn (box + lớp + quy tắc), chất lượng (kiểm máy + người), thiết kế tập (chia theo lần quay/nguồn, KHÔNG chia theo khung — tránh leakage 0.91→0.60), tăng cường (lật đổi nghĩa, hộp sát mép, chia tập trước), tổng hợp, khép vòng (A/B công bằng, active learning, đo lại).",
+  "concepts": [
+   {
+    "name": "Model-centric vs data-centric",
+    "explain": "Model-centric: giữ nguyên dữ liệu, đổi kiến trúc/tham số ('đổi mô hình lớn hơn cho chắc'). Data-centric: giữ nguyên mô hình, sửa dữ liệu — thu đúng cảnh, sửa nhãn, chia tập đúng ('kiểm xem máy được học cảnh đêm chưa'). Hai hướng không loại trừ; hiếm (ban đêm, mưa) mới là chỗ robot yếu: mAP 0.81 toàn tập vs 0.47 nhóm thiếu sáng."
+   },
+   {
+    "name": "Bước 1 — Thu thập: đếm lần quay",
+    "explain": "Khung hình = một ảnh trong video; vật = đối tượng có nhãn; lần quay = một lần ghi liên tục. 24,000 khung ban ngày vs 200 khung ban đêm từ 3 lần quay: các khung liền nhau gần như giống nhau → chỉ ~3 cảnh đêm thật. Đếm diversity theo lần quay."
+   },
+   {
+    "name": "Bước 2 — Gán nhãn",
+    "explain": "Một nhãn = hộp (x0, y0, x1, y1) + lớp + quy tắc. Quy ước: cạnh phải/dưới không thuộc hộp; rộng = x1 − x0. Người dắt xe đạp được gán HAI hộp (người + xe đạp) theo hướng dẫn — quy tắc gán nhãn phải viết rõ trước."
+   },
+   {
+    "name": "Bước 3 — Chất lượng: hai phép kiểm",
+    "explain": "Kiểm máy: toạ độ/lớp hợp lệ (x1 ≤ 1280, lớp trong danh sách) — nhanh, chạy cả bộ. Kiểm người: mở toàn khung xem đủ/đúng chưa, đếm riêng hộp thiếu/hộp sai. Ảnh loss cao phải soát nhãn trước (ImageNet val: ≥6% nhãn sai)."
+   },
+   {
+    "name": "Bước 4 — Thiết kế tập: chống leakage",
+    "explain": "Train = bài tập; val = đề thi thử (chọn phương án, chỉnh tham số); test = niêm phong, chấm một lần. Chia THEO NGUỒN/lần quay, không theo khung: chia ngẫu nhiên khung → hàng xóm gần giống nhau rơi hai tập → 0.91 val giả vs 0.60 trên video mới (xác suất ít nhất 1 hàng xóm vào train = 1 − 0.2² = 0.96)."
+   },
+   {
+    "name": "Bước 5 — Tăng cường",
+    "explain": "Ba điều: (1) hộp sát mép — lật x = W − 1 − x, lấy nhầm công thức điểm ảnh cho cạnh hộp → toạ độ −1; (2) lật có thể đổi nghĩa (biển rẽ trái, chữ, trái/phải); (3) chia tập trước, tăng cường sau — bản sao biến đổi chỉ vào train, bản gốc khô vẫn ở val/test."
+   },
+   {
+    "name": "Khép vòng: A/B công bằng + active learning",
+    "explain": "So sánh A (dữ liệu cũ) vs B (đã sửa): giữ giống mô hình, ngân sách, tập test, ngưỡng, cách ghép hộp — chỉ đổi dữ liệu train. Đo recall (4/5 = 0.80) và hộp báo nhầm mỗi khung (2/10 = 0.20). Active learning: chọn khung máy phân vân (score ≈ 0.5) kết hợp khung không có hộp (—) — không chỉ chọn phân vân, không chọn khung máy chắc (0.95)."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Xác suất leakage khi chia theo khung",
+    "expr": "P(ít nhất 1 hàng xóm vào train) = 1 − (1 − p_train)^số_hàng_xóm",
+    "meaning": "p_train=0.8, 2 hàng xóm: 1 − 0.04 = 0.96 → điểm val cao giả."
+   },
+   {
+    "name": "Recall trong kiểm A/B",
+    "expr": "recall = số_vật_tìm_thấy / số_vật_thật",
+    "meaning": "5 người thật trên 10 khung, tìm thấy 4 → 0.80."
+   },
+   {
+    "name": "Lật ngang hộp",
+    "expr": "x_new = W − 1 − x",
+    "meaning": "Áp cho đúng cạnh; nhầm công thức → toạ độ âm."
+   }
+  ],
+  "examples": [
+   "VisDrone (ảnh drone) — lab 120 phút thực hành gán nhãn và đo lại.",
+   "Sáu khung chưa nhãn với điểm tin cậy máy U01 0.49, U02 0.52, U03 0.58, U04 —, U05 —, U06 0.95: chọn phối hợp phân vân + khung máy bỏ trống."
+  ],
+  "pitfalls": [
+   "Đếm diversity theo số khung hình — phải đếm theo lần quay (200 khung = 3 cảnh).",
+   "Chia train/val/test ngẫu nhiên theo khung video — leakage, điểm val giả cao.",
+   "Tăng cường trước khi chia tập — bản sao biến đổi rò vào val/test.",
+   "Chỉ chọn khung máy phân vân khi active learning — bỏ sót khung máy không thấy gì (—).",
+   "Chỉnh mô hình theo điểm test — test phải niêm phong, chấm một lần."
+  ],
+  "must_remember": [
+   "Data-centric: giữ mô hình, sửa dữ liệu — hiếm (đêm, mưa) là chỗ cần dữ liệu.",
+   "Một nhãn = hộp + lớp + quy ước; quy ước phải rõ trước khi gán.",
+   "Chia tập theo nguồn/lần quay; tăng cường sau khi chia.",
+   "A/B dữ liệu công bằng: đổi duy nhất dữ liệu train, giữ mọi thứ khác.",
+   "Test niêm phong: chấm một lần sau khi chốt."
+  ]
+ },
+ {
+  "id": "t4day20",
+  "day": 20,
+  "title": "Model Training & Optimization",
+  "source_file": "n20-model-training.pdf",
+  "total_pages": 86,
+  "summary": "Train cái gì (chẩn đoán đường cong: underfit/overfit/rò rỉ), dữ liệu nào (rò rỉ split, nhãn sai 6% ImageNet, augmentation), xuất phát từ đâu (pretrained COCO, cỡ model — FLOPs ≠ ms), lịch LR (optimizer=auto bỏ qua lr0; warmup + decay; <10 trial chỉ tune LR, nhiều núm dùng random search), ít nhãn (LP-FT: linear probe fine-tune, ID +2 OOD −7 full FT), ảnh không nhãn (pseudo-label ≥0.95 + consistency FixMatch), so sánh trung thực (nhiều seed, calibration ECE, temperature scaling), triển khai INT8.",
+  "concepts": [
+   {
+    "name": "Batch, iteration, epoch",
+    "explain": "Sách 600 trang, mỗi lần đọc 16 trang (batch) rồi sửa: ⌈600/16⌉ = 38 iterations = 1 epoch (hết sách một lượt); 12 epochs = 456 iterations. Batch cuối có thể nhỏ hơn."
+   },
+   {
+    "name": "Đọc đường cong chẩn đoán",
+    "explain": "Ba run ba triệu chứng: underfit (train loss cao), overfit (train ↓ val ↑), nghi rò rỉ (val bám sát train, mAP quá đẹp — xác nhận bằng chia lại theo nguồn). Detector nhiều loss: đọc từng cột results.csv (box_loss định vị, cls_loss class, mAP50-95 chọn best.pt)."
+   },
+   {
+    "name": "Nhãn sai ở cả test set",
+    "explain": "ImageNet val: ≥6% nhãn sai (Northcutt 2021, NeurIPS); trung bình ≥3.3% trên 10 benchmark. Detection còn box thiếu/box lệch. Soát nhãn trước khi đổ lỗi cho ảnh loss cao."
+   },
+   {
+    "name": "Điểm xuất phát: pretrained + cỡ model",
+    "explain": "Đừng train từ số 0 — pretrained COCO rồi fine-tune (thợ có nghề dạy thêm luật công trường). Cỡ model: YOLO26n 2.6M tham số 11.8ms CPU M4 vs YOLO26s 10.0M 22.1ms (×3.9 tham số, ×3.7 FLOPs nhưng chỉ ×1.9 CPU, ×1.0 GPU) — FLOPs không phải ms, đo trên phần cứng đích."
+   },
+   {
+    "name": "Lịch LR và optimizer=auto",
+    "explain": "Ultralytics optimizer=auto BỎ QUA lr0 người dùng đặt: với 600 ảnh, 12 epochs → 120 iterations ≤ 10,000 → chọn AdamW lr = 0.002·5/(4+12) = 0.000625. Muốn LR của mình: đặt optimizer=AdamW/SGD tường minh. Warmup tăng η từ từ; decay đưa bước nhảy nhỏ dần."
+   },
+   {
+    "name": "Tune hyperparameter",
+    "explain": "Ít hơn 10 trial: chỉ tune LR gốc. Nhiều núm: random search thay grid — cùng 9 trial, grid 3×3 chỉ thử 3 giá trị LR, random thử 9 (Bergstra & Bengio 2012)."
+   },
+   {
+    "name": "Ít nhãn: LP-FT",
+    "explain": "Full fine-tune trên 600 ảnh: hơn trong phân phối (ID +2) nhưng kém ngoài phân phối (OOD −7). Linear probe + fine-tune (LP-FT): ID +1, OOD +10 so với FT — train đầu tiên lớp đầu (head) rồi mới mở backbone (Kumar 2022)."
+   },
+   {
+    "name": "Ảnh không nhãn: pseudo-label",
+    "explain": "FixMatch: model tạo target trên ảnh augment nhẹ, giữ khi confidence ≥ 0.95, học target đó trên ảnh augment mạnh (consistency) — CIFAR-10 88.61% chỉ 40 nhãn. Noisy Student: teacher sinh pseudo-label cho 300M ảnh ImageNet không nhãn → 88.4%. Score 0.95 chưa chắc đúng 95%."
+   },
+   {
+    "name": "So sánh trung thực: seed + calibration",
+    "explain": "Đổi seed cũng đổi kết quả ('nhờ giày hay nhờ gió') — so nhiều seed cùng điều kiện. Score 0.8 có đúng 80%? Temperature scaling: logit/T fit trên val (T=1.8), đo ECE — dưới đường chéo = overconfident. Nén INT8: số 8 bit thay 32 bit, nhanh hơn nhưng phải đo lại."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Iterations mỗi epoch",
+    "expr": "iter/epoch = ⌈N_train / batch⌉",
+    "meaning": "600 ảnh batch 16 → 38; 12 epochs = 456 iterations."
+   },
+   {
+    "name": "LR của optimizer=auto",
+    "expr": "lr = 0.002 · 5 / (4 + √epochs)",
+    "meaning": "12 epochs → 0.000625; lr0=0.01 người đặt bị bỏ qua khi optimizer=auto."
+   },
+   {
+    "name": "Temperature scaling",
+    "expr": "logit' = logit / T",
+    "meaning": "T fit trên val; T=1.8 làm score bớt overconfident; ECE ↓ về 0."
+   },
+   {
+    "name": "FixMatch ngưỡng giữ pseudo-label",
+    "expr": "giữ pseudo-label khi confidence ≥ τ = 0.95",
+    "meaning": "Kèm consistency: học trên augment mạnh."
+   }
+  ],
+  "examples": [
+   "Baseline lab: 1,000 ảnh construction-ppe 12 lớp, YOLO26n pretrained COCO, 12 epochs imgsz 416 ≈ 4–5 phút trên MacBook M4 — val mAP50-95 0.378, recall 0.537.",
+   "Ba run: Run 3 val bám sát train, mAP quá đẹp → nghi rò rỉ → chia lại theo nguồn rồi đo lại."
+  ],
+  "pitfalls": [
+   "Đặt lr0=0.01 kỳ vọng được dùng — optimizer=auto bỏ qua; phải đặt optimizer tường minh.",
+   "So sánh model bằng GFLOPs — FLOPs ≠ ms (YOLO26s ×3.7 FLOPs nhưng ×1.0 ms trên GPU M4).",
+   "Tune grid khi nhiều hyperparameter — random search phủ LR tốt hơn cùng số trial.",
+   "Tin score 0.95 = đúng 95% — calibration riêng; chưa kể vật bỏ sót nằm ở recall.",
+   "Full fine-tune với ít nhãn — OOD kém; dùng LP-FT.",
+   "So sánh hai run khác seed và gọi là tốt hơn — phải nhiều seed cùng điều kiện."
+  ],
+  "must_remember": [
+   "Mỗi kỹ thuật phải trả lời được: nó đổi gì, và đo bằng gì.",
+   "Chẩn đoán trước khi train lâu: đọc từng cột loss, xác định underfit/overfit/rò rỉ.",
+   "Pretrained + fine-tune; cỡ model đo ms trên phần cứng đích, không nhìn FLOPs.",
+   "Ít trial chỉ tune LR; nhiều núm dùng random search.",
+   "LP-FT cho ít nhãn; pseudo-label τ=0.95 + consistency cho ảnh không nhãn.",
+   "Nhiều seed + calibration (temperature scaling, ECE) để so sánh trung thực; INT8 phải đo lại."
+  ]
+ },
+ {
+  "id": "t4day21",
+  "day": 21,
+  "title": "Cảm biến, Hệ Toạ Độ và Thời Gian",
+  "source_file": "day06-cam-bien-he-toa-do-va-thoi-gian.pdf",
+  "total_pages": 62,
+  "summary": "Mỗi số đo đến từ đâu, nằm ở đâu trong không gian, ghi lúc nào: cảm biến và nhịp đo (IMU 200Hz, encoder 100Hz, camera 30Hz, LiDAR 10Hz, GNSS 10Hz); camera → pixel (pinhole, ma trận K, chia Z, biến dạng xuyên tâm k1/k2, thứ tự: XYZ → chia Z → biến dạng → nhân K); hệ toạ độ (R xoay giữ độ dài, RᵀR = I; T 4×4 = R + t; extrinsics; ROS tf nối chuỗi); thời gian (IMU trôi ψ = b_g·t, deskew LiDAR khi quay, nội suy); khớp triệu chứng với nguyên nhân (14 px đứng yên = extrinsics; 0.15 m khi chạy = độ trễ).",
+  "concepts": [
+   {
+    "name": "Cảm biến và nhịp đo",
+    "explain": "IMU 200 Hz (gia tốc + quay), encoder bánh 100 Hz, RGB-D/camera 30 Hz, LiDAR 32 tia 10 Hz, GNSS 10 Hz. IMU trôi: tích phân con quay khi đứng yên — ψ(t) = b_g·t; b_g = 0.01 rad/s × 60 s = 0.6 rad ≈ 34°. Vị trí cần tích phân gia tốc hai lần — sai số phình nhanh."
+   },
+   {
+    "name": "Camera → pixel: pinhole và ma trận K",
+    "explain": "Điểm (X, Y, Z) mét → pixel: chia Z rồi nhân focal, cộng tâm: u = fx·X/Z + cx. Cách 1 nhân K = (7,200; 4,000; 10) chia 10 → (720; 400); cách 2 từng bước: chia Z (0.10; 0.05) → nhân 800 → (80; 40) → cộng tâm → (720; 400). Phần tử cuối của K·(X,Y,Z) chính là Z."
+   },
+   {
+    "name": "Biến dạng xuyên tâm",
+    "explain": "(x_d, y_d) = (1 + k₁r² + k₂r⁴)(x, y), r² = x² + y². k₁ = −0.2, (0.4; 0.3): r² = 0.25, hệ số 0.95 → lệch 16 px theo u, 12 px theo v (focal 800). Thứ tự đúng: (X,Y,Z) → chia Z → biến dạng → nhân K → pixel."
+   },
+   {
+    "name": "Hệ toạ độ và ma trận T 4×4",
+    "explain": "R xoay đổi hướng giữ độ dài: RᵀR = I, nghịch đảo = chuyển vị; yaw quanh z, pitch quanh y, roll quanh x; xoay z rồi x ≠ x rồi z. T 4×4 = [R|t] gồm hướng + vị trí; extrinsics cố định nối cảm biến với đế robot (LiDAR cao 0.9 m, camera 0.6 m trên BTL/BTC). Nối chuỗi LiDAR → robot → camera bằng tích các T; ROS tf giữ cây khung."
+   },
+   {
+    "name": "Thời gian: deskew và nội suy",
+    "explain": "LiDAR quét 100 ms, robot quay 90°/s → tường gãy; một điểm ở 20 m gán sai pose lệch ≈ 3.1 m (2·20·sin 4.5°); chạy thẳng 1.5 m/s → vòng quét méo 0.15 m. Deskew: mỗi điểm một mốc, nội suy pose về một mốc chung. Độ trễ dữ liệu: Δx = v·Δt — 13.9 m/s × 100 ms = 1.39 m."
+   },
+   {
+    "name": "Khớp triệu chứng — nguyên nhân — phép thử",
+    "explain": "Đứng yên lệch 14 px: extrinsics xoay ≈1° — đo ở 10 m, 20 m vẫn 14 px (lệch góc không phụ thuộc khoảng cách trên ảnh). Chạy 1.5 m/s lệch 0.15 m: lệch thời gian ≈100 ms — chạy 0.75 m/s còn 0.075 m (lệch tăng theo vận tốc là do thời gian). Đứng yên thì độ trễ không gây lệch."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Chiếu pinhole",
+    "expr": "u = fx·X/Z + cx; v = fy·Y/Z + cy",
+    "meaning": "(1; 0.5; 10) m với fx=fy=800, tâm (720, 400) → (720; 400) px."
+   },
+   {
+    "name": "Trôi gyro",
+    "expr": "ψ(t) = b_g · t",
+    "meaning": "b_g=0.01 rad/s sau 60 s → 0.6 rad ≈ 34° — tích phân sai số nhỏ thành lớn."
+   },
+   {
+    "name": "Biến dạng xuyên tâm",
+    "expr": "(x_d, y_d) = (1 + k₁r² + k₂r⁴)·(x, y)",
+    "meaning": "k₁=−0.2 tại r²=0.25 → hệ số 0.95, lệch ~16 px."
+   },
+   {
+    "name": "Lệch do độ trễ",
+    "expr": "Δx = v · Δt",
+    "meaning": "50 km/h (13.9 m/s) trễ 100 ms → 1.39 m; 90 km/h → 2.50 m."
+   },
+   {
+    "name": "Deskew khi quay",
+    "expr": "lệch ≈ 2·d·sin(ω·Δt/2)",
+    "meaning": "d=20 m, ω=90°/s, Δt=0.1 s → ≈3.1 m; deskew nội suy pose về một mốc."
+   }
+  ],
+  "examples": [
+   "Hai số đo lệch: camera (720; 400) px vs LiDAR (6; −1; −0.6) m — khác đơn vị; điểm LiDAR chiếu lên ảnh lệch trái khi đứng yên 14 px, khi chạy 1.5 m/s lệch 0.15 m — phanh muộn, gắp hụt.",
+   "Extrinsics: LiDAR trục trùng {B} t=(0;0;0.9); camera đổi trục t=(0.3;0;0.6) — đo bằng hiệu chuẩn, cố định khi không va chạm."
+  ],
+  "pitfalls": [
+   "Gộp biến dạng và chiếu sai thứ tự — đúng: chia Z → biến dạng → nhân K.",
+   "Quên RᵀR = I khi nghịch đảo ma trận xoay — nghịch đảo của R là Rᵀ.",
+   "Đổi thứ tự xoay — xoay z rồi x khác x rồi z.",
+   "Chấp nhận point cloud méo khi robot quay — cần deskew nội suy pose.",
+   "Chẩn đoán lệch không phân biệt đứng yên/chạy — lệch theo vận tốc là do thời gian, không phải extrinsics."
+  ],
+  "must_remember": [
+   "Mỗi số lệch cần: một nguyên nhân, một phép thử, một cách sửa.",
+   "Pinhole: chia Z rồi nhân focal cộng tâm; phần tử cuối của K·(X,Y,Z) là Z.",
+   "RᵀR = I; T 4×4 = R + t; nối chuỗi khung bằng tích ma trận; ROS tf.",
+   "IMU trôi theo b_g·t; vị trí tích phân hai lần — tệ nhất trong các cảm biến.",
+   "Δx = v·Δt — dữ liệu cũ 100 ms ở 50 km/h là 1.39 m."
+  ]
+ },
+ {
+  "id": "t4day22",
+  "day": 22,
+  "title": "3D Perception & Spatial Understanding",
+  "source_file": "day07-3d-perception-spatial-understanding-vla.pdf",
+  "total_pages": 88,
+  "summary": "Từ cảm biến đến hiểu không gian 3D: depth & stereo (relative vs metric depth không thay nhau được; stereo từ chênh thị sai), point cloud & LiDAR (voxel/pillar, PointPillars mã hoá + CenterPoint head heatmap tâm), 3D detection metric, biểu diễn không gian (BEV, Lift–Splat–Shoot, 2D/3D semantic occupancy grid), case study RoomPlan/Alpamayo, kiểm chứng khi cảm biến lỗi (RoboBEV: low light còn 26% NDS sạch).",
+  "concepts": [
+   {
+    "name": "2D vs 3D perception",
+    "explain": "Box pixel chưa cho biết người cách bao xa. Đầu ra Day 7: trạng thái không gian có ĐƠN VỊ, hệ toạ độ, thời điểm rõ ràng. Perception là cầu nối từ dữ liệu đến quyết định."
+   },
+   {
+    "name": "Relative vs metric depth",
+    "explain": "Relative depth: vật nào gần/xa hơn, có thể inverse depth không đơn vị mét. Metric depth: độ sâu theo đơn vị vật lý — phụ thuộc checkpoint và camera domain, vẫn cần kiểm định. Một ảnh đơn thường không đủ thông tin cho kích thước tuyệt đối; không dùng thay nhau."
+   },
+   {
+    "name": "Point cloud → 3D detection",
+    "explain": "Pipeline: point cloud → cắt ROI → pillar/voxel (gom điểm, encode) → backbone BEV feature map → center head (heatmap + regression: lớp, offset tâm, chiều cao, kích thước, yaw, có thể vận tốc) → decode 3D boxes + score. PointPillars là cách mã hoá đầu vào; CenterPoint mô tả cách dự đoán — có thể kết hợp."
+   },
+   {
+    "name": "BEV và occupancy",
+    "explain": "Lift–Splat–Shoot: Lift tạo đặc trưng 3D từ nhiều camera với depth là phân phối xác suất theo bin (một pixel đóng góp nhiều cell) → Transform về ego → Splat gom vào cell BEV → Shoot head tác vụ. Occupancy: 2D (xác suất chiếm mỗi ô, không phân biệt vật trên đầu) vs 3D semantic occupancy (mỗi voxel free/occupied + lớp — hình dạng bất kỳ)."
+   },
+   {
+    "name": "Đánh giá khi cảm biến lỗi (RoboBEV)",
+    "explain": "BEVFusion camera-only NDS: sạch 0.4122; cam crash 0.2777; frame lost 0.2255; motion blur 0.2788; low light 0.1076 (còn 26% NDS sạch); snow 0.1461. Benchmark sạch gây hiểu lầm — cần đánh giá theo từng điều kiện."
+   },
+   {
+    "name": "Ứng dụng khác nhau, tiêu chí khác nhau",
+    "explain": "ADAS/robotaxi: BEV, box, occupancy, track — recall vật cản, error theo khoảng cách, tuổi dữ liệu, ODD. AR/đo phòng (Apple RoomPlan): depth metric, mesh, plane — sai số kích thước cm, độ hoàn chỉnh. Đừng bê nguyên stack xe tự hành sang hệ kiểm định/AR."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Depth từ stereo",
+    "expr": "Z = f·B / disparity",
+    "meaning": "f focal, B khoảng cách hai camera; chênh thị sai càng nhỏ (vật xa) sai số càng lớn."
+   },
+   {
+    "name": "Pixel + depth → 3D",
+    "expr": "X = (u − cx)·Z/fx; Y = (v − cy)·Z/fy",
+    "meaning": "pixel (380, 270), Z=0.8 m, f=600, tâm (320,240) → (0.08; 0.04; 0.80) m."
+   }
+  ],
+  "examples": [
+   "Apple RoomPlan (2022): RGB + LiDAR iPhone/iPad → room layout (tường, cửa, cửa sổ) + 3D objects parametric → USD/floor plan — thay đo vẽ tay.",
+   "Alpamayo: ảnh nhiều camera + ngữ cảnh → VLM đặc trưng + reasoning → action expert quỹ đạo ứng viên → tầng an toàn; Super 34B (phát triển) vs Edge 2B (trên xe)."
+  ],
+  "pitfalls": [
+   "Dùng relative depth làm metric depth — không có đơn vị mét, không thay nhau được.",
+   "Chọn detector chỉ theo điểm benchmark sạch — RoboBEV cho thấy low light rớt 74% NDS.",
+   "Kỳ vọng 2D occupancy phân biệt vật phía trên đầu — cần 3D voxel.",
+   "Đặt detector 2D lên point cloud không qua pillar/voxel encoding — mất cấu trúc."
+  ],
+  "must_remember": [
+   "Đầu ra 3D phải có đơn vị, hệ toạ độ, thời điểm rõ ràng.",
+   "PointPillars = mã hoá đầu vào; CenterPoint = head dự đoán theo tâm — kết hợp được.",
+   "LSS: Lift (depth phân phối) → Splat (gom BEV) → Shoot (tác vụ).",
+   "3D semantic occupancy: mỗi voxel free/occupied + lớp — hình dạng bất kỳ.",
+   "Đánh giá theo điều kiện (đêm, mưa, blur) chứ không chỉ benchmark sạch."
+  ]
+ },
+ {
+  "id": "t4day23",
+  "day": 23,
+  "title": "State Estimation & Object Tracking",
+  "source_file": "n23-state-estimation-tracking.pdf",
+  "total_pages": 96,
+  "summary": "Detector cho box, không cho danh tính. Tracker biến box mỗi khung thành quỹ đạo có ID: ước lượng (Gaussian μ/σ, Bayes filter, Kalman filter: predict — đo — update K = P/(P+R)), độ bất định (covariance, NIS/χ², tuning σa: nhỏ thì trễ, lớn thì jitter), liên kết (gating Mahalanobis, Hungarian vs greedy), quản lý track (n_init, max_age), tracker hiện đại (SORT → DeepSORT −45% ID switch nhờ ngoại hình, max_age 1→30), metric (MOTA, IDF1, HOTA).",
+  "concepts": [
+   {
+    "name": "Detector cho box, tracker cho danh tính",
+    "explain": "Detector thấy từng khung; tracker trả lời: 'đây vẫn là người lúc nãy', người đó đang đi đâu, chắc đến đâu. Người #3 sau cột ở t=1: tracker vẫn đoán vị trí (nét đứt) — max_age cho phép mất dấu vài khung."
+   },
+   {
+    "name": "Gaussian = μ + độ bất định σ",
+    "explain": "Ước lượng N(μ, σ²): μ = 20 m là giá trị, σ = 1.5 m là không chắc (±2σ ≈ 95%). Track giữ cả hai: vị trí VÀ mức tin cậy."
+   },
+   {
+    "name": "Kalman update một chiều",
+    "explain": "K = P/(P+R) — phần khoảng cách dịch về phía phép đo. Dự đoán 10 (P=4), đo 12 (R=1): khoảng cách 2, đi 0.8×2 = 1.6 → x̂ = 11.6, P = 0.8. Tin mô hình (P nhỏ) → K nhỏ; tin cảm biến (R nhỏ) → K lớn."
+   },
+   {
+    "name": "Bayes filter: belief là phân bố",
+    "explain": "Hành lang 20 ô, cửa ở ô 2/6/13, cảm biến đúng 75%, báo nhầm 15%: thấy một cánh cửa → ba ô có cửa cùng sáng lên belief 16% — belief trải trên mọi vị trí, không phải một vị trí."
+   },
+   {
+    "name": "Mô hình chuyển động + tuning σa",
+    "explain": "F: p + v·Δt; Q: cú đẩy không biết trước (không ai đạp ga/phanh cho model biết). σa nhỏ = tin mô hình → trễ ở chỗ tăng tốc; σa lớn = tin cảm biến → jitter. Không giá trị nào tránh cả hai — chọn theo mức chấp nhận."
+   },
+   {
+    "name": "NIS và gating Mahalanobis",
+    "explain": "NIS = d² = Σ(lệch/σ)² theo χ²: 4 chiều ngưỡng 99% = 13.28. Ví dụ: lệch (12, −12, 6, 8) px, σ = (6, 6, 4, 8) → d² = 4+4+2.25+1 = 11.25 → nhận (11.25 < 13.28). Gate loại detection trước khi gán."
+   },
+   {
+    "name": "Liên kết: Hungarian vs greedy",
+    "explain": "Gating: chỉ xét phép đo trong bán kính quanh dự đoán. Hungarian gán toàn cục tối ưu (tổng 9.3, ghép 4/4); greedy gần nhất trước có thể để hai vật cùng giành một phép đo (tổng 13.6, 3/4)."
+   },
+   {
+    "name": "Quản lý track và DeepSORT",
+    "explain": "Detection thừa: người mới hay nhiễu — n_init khung mới sinh track (sinh ngay thì bóng ma có ID). Track không ghép: bị che hay đã đi — max_age (SORT 1 → DeepSORT 30). DeepSORT thêm ngoại hình (appearance): −45% ID switch; người quay lại sau cột giữ đúng ID."
+   },
+   {
+    "name": "Metric tracking",
+    "explain": "MOTA: đếm lỗi (miss/false positive/switch) — một lần đổi ID gần như không làm MOTA đổi. IDF1/HOTA: giữ danh tính. 'Tracker X MOTA cao hơn Y' không có nghĩa X giữ ID tốt hơn — chọn metric theo câu hỏi."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Kalman gain 1-D",
+    "expr": "K = P/(P + R); x̂⁺ = x̂⁻ + K(z − x̂⁻); P⁺ = (1−K)P",
+    "meaning": "P=4, R=1, đo lệch 2 → K=0.8, x̂ = 11.6, P = 0.8."
+   },
+   {
+    "name": "NIS (Mahalanobis)",
+    "expr": "d² = Σ (lệch/σ)² ~ χ²(k)",
+    "meaning": "4 chiều 99%: 13.28; ví dụ 11.25 → nhận detection."
+   },
+   {
+    "name": "Chuyển động hằng vận tốc",
+    "expr": "F = [[I, Δt·I],[0, I]]",
+    "meaning": "p + v·Δt; Q thêm cú đẩy ½a·Δt² (vị trí) và a·Δt (vận tốc)."
+   }
+  ],
+  "examples": [
+   "Robot sảnh có cột: detector chỉ thấy 76.5% người (cột che) — max_age và ngoại hình giữ ID qua chỗ che.",
+   "AV giờ cao điểm LiDAR: 15% phép đo đúng có điểm < 0.5 — detection thấp điểm, gating tránh gán nhầm."
+  ],
+  "pitfalls": [
+   "Sinh track ngay với mọi detection thừa — bóng ma có ID; cần n_init.",
+   "Xoá track ngay khi mất detection — người khuất sau cột quay lại thành ID mới; cần max_age.",
+   "Dùng greedy thay Hungarian khi vật dày — gán cục bộ tệ hơn toàn cục.",
+   "Chọn tracker theo MOTA rồi hỏi giữ ID — IDF1/HOTA mới đo danh tính.",
+   "Đặt σa cực nhỏ để mượt — trễ ở chỗ tăng tốc; σa cực lớn — jitter."
+  ],
+  "must_remember": [
+   "Tracker = predict (mô hình chuyển động) + liên kết (gate + Hungarian) + update (Kalman).",
+   "K = P/(P+R): chia sẻ tin cậy giữa dự đoán và phép đo.",
+   "NIS theo χ² kiểm tra detection có lọt gate không (4D 99% → 13.28).",
+   "n_init chống bóng ma; max_age giữ ID qua chỗ che; DeepSORT thêm ngoại hình −45% ID switch.",
+   "MOTA đo 'thấy vật'; IDF1/HOTA đo 'giữ đúng người'."
+  ]
+ },
+ {
+  "id": "t4day24",
+  "day": 24,
+  "title": "Sensor Fusion & Motion Prediction",
+  "source_file": "K5-Track4-Lec-day9-for-student.pdf",
+  "total_pages": 87,
+  "summary": "Vì sao hợp nhất cảm biến: mỗi cảm biến một kiểu sai số (camera giàu ngữ nghĩa nhưng 2D, LiDAR 3D chính xác nhưng thưa, radar đo vận tốc Doppler bền thời tiết, GNSS toàn cục vài mét, IMU nhanh nhưng trôi). Fusion pipeline: chiếu (proj), đồng bộ thời gian (Δx = v·Δt), theo dõi (gating + Hungarian), bộ lọc (KF/EKF/UKF/PF), mức trộn early/mid/late. Dự đoán chuyển động: CV/CTRV → mô hình học (LSTM, Wayformer/MTR/QCNet query-based); chấm ADE/FDE/miss rate; đa kịch bản thay trung bình; NIS chẩn đoán.",
+  "concepts": [
+   {
+    "name": "Năm cảm biến, năm kiểu sai số",
+    "explain": "Camera: ảnh RGB — hướng, hình dạng, biển báo; yếu đêm/chói. LiDAR: điểm 3D chính xác khoảng cách; thưa, dội vật trong suốt. Radar: khoảng cách + vận tốc xuyên tâm (Doppler, 77 GHz); bền mưa sương; phân giải góc kém. GNSS: vị trí toàn cục vài mét; mất trong hầm. IMU: 200 Hz nhanh; trôi tích phân."
+   },
+   {
+    "name": "Đồng bộ thời gian trong fusion",
+    "explain": "Dữ liệu cũ 100 ms = vật đã đi chỗ khác: Δx = v·Δt — 50 km/h × 100 ms = 1.39 m; 90 km/h → 2.50 m; 130 km/h → 3.61 m. Gắn dấu thời gian từng phép đo, dự đoán bù về mốc chung."
+   },
+   {
+    "name": "Mức trộn: early / mid / late",
+    "explain": "Early (trộn dữ liệu/đặc trưng sớm): chi phí cao, cần nhiều dữ liệu huấn luyện, mất một cảm biến dễ hỏng toàn bộ. Mid (đặc trưng): suy giảm có thiết kế. Late (hộp/track): chi phí thấp, mỗi sensor chạy riêng — mất một cảm biến vẫn chạy giảm chất lượng; phụ thuộc đồng bộ/calib vừa; dễ kiểm chứng xem hộp từng bên."
+   },
+   {
+    "name": "Chọn bộ lọc: KF/EKF/UKF/PF",
+    "explain": "Tuyến tính → KF (rẻ nhất). Phi tuyến nhẹ-vừa → EKF (xấp xỉ bậc một). Phi tuyến mạnh → UKF (2n+1 sigma points). Nhiều đỉnh/đa giả thuyết → Particle Filter (hàng trăm hạt, chi phí cao). Cả bốn không cần dữ liệu huấn luyện, kiểm chứng được — tốt cho an toàn."
+   },
+   {
+    "name": "Dự đoán chuyển động: mô hình vật lý → học",
+    "explain": "CV (vận tốc không đổi), CA, CTRV (vận tốc + tốc độ quay không đổi) — chính xác ngắn hạn, rẻ, không cần dữ liệu. Mô hình học (LSTM, Transformer query-based: Wayformer/MTR/QCNet — K truy vấn = K 'ý định mẫu', ra K quỹ đạo kèm xác suất p=0.52/0.31/0.09) — giàu ngữ cảnh (làn, đèn, lịch sử), cần dữ liệu."
+   },
+   {
+    "name": "Đa kịch bản thay trung bình",
+    "explain": "Một cú cắt làn: trung bình các tương lai có thể rơi vào giữa hai kịch bản — không kịch bản nào thật. P(giữ làn) 0.55, P(cắt vào làn ta) 0.35 — lập kế hoạch phải tránh MỌI quỹ đạo đủ khả dĩ, không chỉ quỹ đạo số 1. Xác suất tương lai thật xa quỹ đạo đưa > 1.5 m: 45%."
+   },
+   {
+    "name": "Chấm điểm dự đoán: ADE/FDE/MR",
+    "explain": "ADE = trung bình sai lệch mọi bước; FDE = sai lệch bước cuối; miss = FDE > 2 m; MR = tỉ lệ trượt. minADE/minFDE: của quỹ đạo TỐT NHẤT trong K quỹ đạo — K lớn điểm tốt dù K−1 quỹ đạo vô dụng; luôn xem kèm xác suất và Miss Rate."
+   },
+   {
+    "name": "Chẩn đoán lỗi bộ lọc: NIS",
+    "explain": "Ước lượng chậm hơn một nhịp → độ trễ dấu thời gian (so với đồng hồ chung). Hộp trôi dần khi vật xa → calib lệch góc (chiếu LiDAR lên ảnh nhìn vật xa). Bộ lọc quá tự tin dao động khi có phép đo → R/Q quá nhỏ hoặc mô hình sai — kiểm NIS/NEES."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Lệch do độ trễ dữ liệu",
+    "expr": "Δx = v · Δt",
+    "meaning": "Bảng slide: 50 km/h & 100 ms → 1.39 m; 130 km/h & 200 ms → 7.22 m."
+   },
+   {
+    "name": "ADE / FDE",
+    "expr": "ADE = (1/T)Σ‖ŷ_t − y_t‖; FDE = ‖ŷ_T − y_T‖",
+    "meaning": "Ví dụ K=1: ADE 2.80 m, FDE 6.20 m → miss (FDE > 2 m)."
+   },
+   {
+    "name": "minADE_K",
+    "expr": "minADE_K = min trong K quỹ đạo của ADE",
+    "meaning": "Chỉ cần một quỹ đạo trúng — phải đọc kèm xác suất và Miss Rate."
+   }
+  ],
+  "examples": [
+   "Hộp LiDAR chiếu lên ảnh: lệch calib vài độ hay trễ 100 ms làm hộp trượt xa — vật 50 km/h trễ 100 ms = 1.39 m.",
+   "Cảnh khó gating: Hungarian tổng 9.3 ghép 4/4 vs greedy 13.6 ghép 3/4.",
+   "Xe mất GPS trong hầm: KF/UKF với IMU + odometry — PF nếu đa giả thuyết, không phải KF thuần với GNSS."
+  ],
+  "pitfalls": [
+   "Lấy trung bình các kịch bản tương lai — trung bình không phải kịch bản thật; dùng đa kịch bản kèm xác suất.",
+   "Chỉ đọc minADE_K khi K lớn — một quỹ đạo trúng che K−1 quỹ đạo vô dụng; xem kèm MR.",
+   "Dùng KF cho mô hình phi tuyến mạnh — EKF xấp xỉ kém; UKF/PF.",
+   "Chọn early fusion mặc định — mất một cảm biến hỏng toàn bộ; late fusion vẫn chạy giảm chất lượng.",
+   "Quên bù thời gian khi hợp nhất — trễ 100 ms ở 50 km/h là 1.39 m."
+  ],
+  "must_remember": [
+   "Mỗi cảm biến một kiểu sai số — hợp lại bù cho nhau; không có cảm biến duy nhất tốt mọi điều kiện.",
+   "Δx = v·Δt: đồng bộ thời gian trước khi trộn.",
+   "Early/mid/late: càng muộn càng rẻ, càng dễ kiểm chứng, càng bền khi mất cảm biến.",
+   "Tuyến tính → KF; phi tuyến → EKF/UKF; đa đỉnh → PF.",
+   "Dự đoán: đa kịch bản + xác suất; chấm bằng ADE/FDE/MR, cẩn thận minADE_K."
+  ]
+ },
+ {
+  "id": "t4day25",
+  "day": 25,
+  "title": "Kinematics, Motion Planning & Control",
+  "source_file": "K5-Track4-Lec-day10-for-student.pdf",
+  "total_pages": 83,
+  "summary": "Từ 'xe ở đâu' đến 'xe đi thế nào': động học (bicycle không trượt ngang — đường phải uốn theo bán kính quay; IK tay máy hai nghiệm khuỷu lên/xuống), lập kế hoạch (lưới Dijkstra/A* với heuristic, RRT ngẫu nhiên, Frenet/lane, quintic bậc 5 — jerk 60·D/T³), điều khiển (PID: Kp quá cao lắc, trễ 0.3s vọt lố; pure pursuit; Stanley δ = θe + atan(k·e/v); MPC), ghép nối (nhìn 10 Hz, kế hoạch 8 Hz, điều khiển 50 Hz — tuổi dữ liệu 123 ms ≈ 2.5–4.9 m ở 20 m/s).",
+  "concepts": [
+   {
+    "name": "Động học: xe không trượt ngang",
+    "explain": "Xe bicycle không quay tại chỗ được: đi hai cung ngược chiều, góc lái bị giới hạn — đường phải 'uốn' theo bán kính quay. Chất điểm → bánh vi sai (quay tại chỗ) → bicycle động học → bicycle động lực (lốp trượt): càng phải càng sát thật, càng tốn tính toán. IK tay máy: cùng đầu tay hai tư thế (khuỷu lên/xuống); ngoài tầm |l1−l2|…l1+l2 thì không nghiệm."
+   },
+   {
+    "name": "Lập kế hoạch: lưới và cây",
+    "explain": "Dijkstra/A* chung vòng lặp: lấy ô số nhỏ nhất khỏi hàng đợi ưu tiên; nếu đích → lần ngược ô cha; xét ô kề, cập nhật g. Khác nhau ở con số xếp hạng: Dijkstra dùng g (đã đi, toả mọi hướng); A* dùng g + heuristic h (định hướng đích, đến nhanh hơn). RRT: cây ngẫu nhiên, tốt không gian lớn nhiều ràng buộc."
+   },
+   {
+    "name": "Kế hoạch trong hệ làn: Frenet + quintic",
+    "explain": "Đổi làn bằng đa thức bậc 5 (quintic): độ lệch d(t) êm, đầu cuối đứng yên. Jerk (độ giật, m/s³) giới hạn: jerk_max = 60·D/T³ — D=3.5 m, T=4 s → 3.28 m/s³, gia tốc ngang 1.26 m/s². Đổi làn gấp đôi nhanh (T/2) → jerk ×8. Frenet: toạ độ theo đường giữa làn (s, d) — Hybrid A* cho xe tải đỗ chắn làn (bản đồ chiếm dụng + động học)."
+   },
+   {
+    "name": "Điều khiển bám đường",
+    "explain": "PID: δ theo sai số P + tích I + vi phân D — cùng đường đổi núm: Kp 0.12/Kd 0.12 bám tốt (max|cte| 0.19 m, ổn định); Kp cao → lắc; trễ 0.3 s → vọt lố 19%. Pure pursuit: đuổi điểm mục tiêu phía trước. Stanley (thắng DARPA 2005): δ = θe + atan(k·e/v) — sai số hướng + lệch ngang bánh trước; max|cte| 0.50 m, vọt lố 4%. MPC: tối ưu quỹ đạo với ràng buộc, đắt nhất."
+   },
+   {
+    "name": "Ghép nối planner + controller: ba nhịp",
+    "explain": "Nhìn 10 Hz → lập kế hoạch 8 Hz → điều khiển 50 Hz: tay luôn dùng kế hoạch đã hơi cũ — tuổi dữ liệu trung bình ≈ 123 ms, tệ nhất ≈ 245 ms; ở 20 m/s là 2.5–4.9 m (chưa kể tính toán + chấp hành). Lỗi 'đường đẹp xe lắc': thường ở núm controller (Kp/trễ), không phải đường vẽ."
+   },
+   {
+    "name": "Quy tắc chọn công cụ",
+    "explain": "Không gian hẹp nhiều ràng buộc động học → Hybrid A*. Đổi làn đường cao tốc → Frenet/quintic mượt. Robot vi sai trong nhà → lưới + A* là đủ. Bám đường trễ lớn → tăng dự đoán (MPC) hoặc giảm tốc."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Jerk đổi làn quintic",
+    "expr": "jerk_max ≈ 60·D/T³",
+    "meaning": "D=3.5 m, T=4 s → 3.28 m/s³; T giảm còn 2 s → jerk ×8 = 26.2 m/s³."
+   },
+   {
+    "name": "Stanley steering",
+    "expr": "δ = θe + atan(k·e/v)",
+    "meaning": "θe sai số hướng, e lệch ngang bánh trước, k hệ số, v tốc độ — v lớn thì sửa ngang yếu đi."
+   },
+   {
+    "name": "Tuổi dữ liệu tầng ghép",
+    "expr": "tuổi ≈ (1/Hz_nhìn) + (1/Hz_kế_hoạch) + (1/(2·Hz_điều_khiển))",
+    "meaning": "10 + 8 + 50 Hz → ~123 ms trung bình, 245 ms tệ nhất; 20 m/s → 2.5–4.9 m."
+   },
+   {
+    "name": "A* xếp hạng",
+    "expr": "f(n) = g(n) + h(n)",
+    "meaning": "g đã đi + heuristic còn lại; Dijkstra chỉ g; h admissible đảm bảo tối ưu."
+   }
+  ],
+  "examples": [
+   "Xe đổi làn cùng đường, đổi ba núm: PID Kp=0.12/Kd=0.12 bám tốt max|cte| 0.19 m; Kp cao lắc; trễ 0.3 s vọt lố 19%.",
+   "IK hai khớp: mục tiêu (1.00; 1.10) → khuỷu lên (10°, 91°) hoặc khuỷu xuống (85°, −91°).",
+   "Đường đổi làn đẹp nhưng xe lắc — kiểm tra trước: Kp quá cao, độ trễ, nhiễu đo (không phải đường vẽ)."
+  ],
+  "pitfalls": [
+   "Vẽ đường không xét động học — bicycle không trượt ngang, đường gấp khúc không bám được.",
+   "Đổi làn gấp đôi nhanh mà không tính jerk — jerk ∝ 1/T³, xe giật ×8.",
+   "PID Kp cao khi tăng tốc — lắc; kiểm tra trước núm Kp và trễ.",
+   "Tin tuổi dữ liệu bằng không — 123 ms ở 20 m/s là 2.5 m 'xe đang ở đâu khác'.",
+   "Dùng Dijkstra khi biết đích — A* với heuristic đến nhanh hơn nhiều."
+  ],
+  "must_remember": [
+   "Động học đặt ràng buộc: bicycle không trượt ngang → đường phải uốn theo bán kính quay.",
+   "Dijkstra dùng g; A* dùng g + h — khác nhau ở con số xếp hạng.",
+   "Quintic đổi làn: jerk_max ≈ 60·D/T³ — chậm ra là êm.",
+   "PID lắc → kiểm Kp/trễ; Stanley δ = θe + atan(k·e/v); MPC đắt nhất nhưng xử lý ràng buộc.",
+   "Ba nhịp nhìn 10 / kế hoạch 8 / điều khiển 50 Hz — tay luôn dùng kế hoạch cũ ~123 ms."
+  ]
+ },
+ {
+  "id": "t4day26",
+  "day": 26,
+  "title": "Vision-Language Models & Vision-Language-Action",
+  "source_file": "1-Bai-giang-Ngay26-Buoi11-VLM-VLA.pdf",
+  "total_pages": 37,
+  "summary": "Tám mô hình dễ nhớ: (1) VLM = vision encoder (ảnh 16×16 → token, projector gộp 2×2 ô) + LLM; (2) grounding pixel → 3D: X = (u−cx)·Z/fx; (3) huấn luyện VLA từ dữ liệu hành động; (4) phép thử ảnh đen — VLM 59.5% đúng khi ảnh đen (đoán từ gợi ý câu hỏi, không nhìn); (5) học từ demo — ba lỗi: lệch thời gian, chia ngẫu nhiên từng khung, không khớp robot; (6) VLA ra chuỗi hành động (khác VLM in JSON toạ độ); (7) ba nhịp VLM vài lần/s, VLA 5–10 lần/s, controller hàng trăm lần/s (chunk 4 bước × 100 ms chạy 2 bước = 5 lần/s); (8) giám sát: độ bất định + guard, người cầm lái giành/trả quyền.",
+  "concepts": [
+   {
+    "name": "Bức tranh lớn: câu nói đi qua ba tầng",
+    "explain": "Câu của người dùng + ảnh camera → VLM (nhìn + đọc, vài lần/s) → box trong ảnh (mô hình grounding) → điểm 3D (pixel + độ sâu) → VLA (ra đoạn hành động, 5–10 lần/s) → guard (kiểm trước khi chạy, từ chối nếu vi phạm) → bộ điều khiển (IK, PID, hàng trăm lần/s) → tay máy motor sáu khớp. Người cầm lái giành quyền khi nguy hiểm, xong việc trả quyền cho VLA."
+   },
+   {
+    "name": "Bốn khối, bốn kiểu đầu ra",
+    "explain": "LLM: chữ → chữ (chia câu thành 3 bước). VLM: ảnh + chữ → chữ hoặc box (khoanh carton đỏ tầng 2). VLA: ảnh + lệnh + trạng thái robot → hành động (đoạn dịch đầu kẹp + lệnh kẹp). Bộ điều khiển: hành động mục tiêu + trạng thái → tín hiệu motor (IK, PID). VLM in JSON toạ độ gói hàng CHƯA phải VLA — VLA phải học trên dữ liệu hành động; toạ độ chỉ là đích đến."
+   },
+   {
+    "name": "Mô hình 1 — ảnh thành chữ",
+    "explain": "Ảnh cắt ô 16×16 px → vision encoder mỗi ô thành dãy số → projector gộp 2×2 ô thành 1 token → LLM đọc token ảnh + token chữ → trả lời từng chữ. Vị trí cũng phải 'nói ra' trong text. Box Qwen3-VL (250, 100, 500, 400) trên ảnh 640×480: nhân tỉ lệ về pixel thật."
+   },
+   {
+    "name": "Mô hình 2 — grounding pixel → 3D",
+    "explain": "X = (u − cx)·Z/fx, Y = (v − cy)·Z/fy. fx = fy = 600 px, tâm (320, 240), pixel (380, 270), Z = 0.8 m → X = 0.08 m, Y = 0.04 m → điểm (0.08; 0.04; 0.80) m trong hệ camera. Cẩn thận: tâm box có thể rơi khe giữa hai gói hoặc lên vật che — lấy nhiều mẫu độ sâu trên mặt gói nhìn thấy."
+   },
+   {
+    "name": "Mô hình 4 — phép thử ảnh đen",
+    "explain": "Ảnh ô đen (không có gì để nhìn): mô hình vẫn đúng 59.5% (đoán bừa 3 lựa chọn ≈ 33%) — mô hình chủ yếu đoán từ gợi ý trong câu hỏi, không phải từ ảnh. Chữ trôi chảy ≠ đã nhìn. Cảnh: có vật (tìm ra), vắng vật (trả lời 'không có'), nhập nhằng (hai vật cùng khớp → hỏi lại). JSON đúng khuôn ≠ nội dung đúng."
+   },
+   {
+    "name": "Mô hình 5 — ba lỗi dữ liệu demo",
+    "explain": "Lệch thời gian: lệnh đóng kẹp ghép với khung ảnh sớm vài trăm ms → robot đóng kẹp khi còn cách gói. Chia dữ liệu sai: chia ngẫu nhiên từng khung → khung gần giống nhau ở hai tập → điểm cao giả; chia theo episode. Không khớp robot: kho chung >1 triệu episode từ 22 kiểu robot, hệ trục/camera khác → phải tinh chỉnh trên robot mình. Lệch một chút → tư thế lạ (lệch cộng dồn)."
+   },
+   {
+    "name": "Mô hình 7 — ba nhịp ba tầng",
+    "explain": "VLM vài lần/s (nhìn + suy luận nặng); VLA 5–10 lần/s; bộ điều khiển hàng trăm lần/s. Chunk: dự đoán 4 bước × 100 ms, chạy 2 bước rồi dự đoán lại → 5 lần mỗi giây (2 bước × 100 ms = 200 ms). VLA 'chunk' để che độ trễ suy luận."
+   },
+   {
+    "name": "Mô hình 8 — độ bất định + guard",
+    "explain": "Độ bất định bắt: mẫu chỉ mỗi hướng một kiểu (có, nhưng chỉ khi sắp va chạm); mọi mẫu cùng giật mạnh một bước — không bắt được (vẫn đồng thuận) → guard bắt (quá nhanh). Ảnh đã cũ: bất định không bắt → guard bắt (quan sát cũ). Guard chỉ được dùng cảm biến: cảm biến ước vật cản nhỏ hơn thật → guard đúng luật vẫn để va chạm; margin lớn hơn an toàn hơn. Người cầm lái giành quyền (→) rồi trả quyền (↑ dạy)."
+   }
+  ],
+  "formulas": [
+   {
+    "name": "Pixel → 3D (grounding)",
+    "expr": "X = (u − cx)·Z/fx; Y = (v − cy)·Z/fy",
+    "meaning": "f=600, tâm (320,240), pixel (380,270), Z=0.8 m → (0.08; 0.04; 0.80) m."
+   },
+   {
+    "name": "Nhịp chunk VLA",
+    "expr": "tần_suất = số_bước_chạy / (số_bước_chunk × chu_kỳ_bước)",
+    "meaning": "Chạy 2 bước trong chunk 4 bước × 100 ms → 2/0.4s = 5 Hz."
+   },
+   {
+    "name": "Box tỉ lệ",
+    "expr": "pixel = (giá_trị / 1000) × (W hoặc H)",
+    "meaning": "Box (250,100,500,400) chuẩn hoá /1000 trên 640×480 → (160, 48, 320, 192) px."
+   }
+  ],
+  "examples": [
+   "Hỏi nhanh: VLM in JSON toạ độ gói hàng — chưa là VLA (chỉ đích đến, chưa học dữ liệu hành động).",
+   "Phép thử ảnh đen: 59.5% đúng khi ảnh đen vs 33% đoán bừa — chứng minh model đọc gợi ý câu hỏi hơn là nhìn ảnh.",
+   "Chia ngẫu nhiên từng khung → điểm cao giả; phải chia theo episode (một lần demo liên tục)."
+  ],
+  "pitfalls": [
+   "Gọi VLM xuất toạ độ là VLA — VLA phải học trên dữ liệu hành động.",
+   "Tin JSON đúng khuôn là đúng nội dung — có thể ghi 'kẹp ở giây 47' cho việc chưa xảy ra.",
+   "Chia tập theo khung thay vì episode — leakage, điểm giả cao.",
+   "Không gắn dấu thời gian khi ghép lệnh-ảnh — lệch vài trăm ms, robot đóng kẹp sớm.",
+   "Tin guard đúng luật là an toàn tuyệt đối — cảm biến ước vật nhỏ hơn thật; cần margin.",
+   "Lấy một mẫu độ sâu tại tâm box — tâm có thể rơi khe/vật che; lấy nhiều mẫu trên mặt nhìn thấy."
+  ],
+  "must_remember": [
+   "Bốn khối: LLM (chữ→chữ), VLM (ảnh+chữ→chữ/box), VLA (→hành động), controller (→tín hiệu motor).",
+   "Ba nhịp: VLM vài lần/s · VLA 5–10 lần/s · controller hàng trăm lần/s.",
+   "Phép thử ảnh đen: chữ trôi chảy không chứng minh model đã nhìn ảnh.",
+   "Chia dữ liệu demo theo episode, không theo khung; gắn dấu thời gian khớp lệnh-ảnh.",
+   "Cần cả độ bất định lẫn guard — mỗi cái bắt một kiểu lỗi; người cầm lái giành rồi trả quyền."
+  ]
+ },
+ {
+  "id": "t4day27",
+  "day": 27,
+  "title": "Simulation & Sim-to-Real",
+  "source_file": "day12-mo-phong-va-sim-to-real.pdf",
+  "total_pages": 70,
+  "summary": "Mô phỏng = dựng bản ảo để thử trước, hỏng làm lại. Trình mô phỏng 4 phần: cảnh, vật lý, cảm biến, điều khiển (vòng phản hồi). Bốn trình: Isaac Sim (robot + Replicator sinh ảnh có nhãn, OpenUSD), CARLA (xe tự lái + kịch bản), MuJoCo (vật lý khớp/tiếp xúc — chạy thử lại controller), Gazebo (chạy cùng phần mềm robot). Huấn luyện: Isaac Lab nhân môi trường song song, đổi điện áp/ma sát/độ trễ (domain randomization). Sim2Real gap 5 nguồn: vật lý lệch, hình ảnh khác, nhiễu & độ trễ, tiếp xúc & vật mềm, tình huống chưa mô phỏng. Real2Sim: dựng cảnh từ nhiều ảnh (NeRF, Gaussian splatting), tham số vật lý phải đo riêng (kéo vật đo lực).",
+  "concepts": [
+   {
+    "name": "Mô phỏng & trình mô phỏng",
+    "explain": "Mô phỏng (simulation): dùng máy tính dựng một bản ảo của vật và môi trường thật, rồi cho nó hoạt động — thử trước, hỏng thì làm lại. Trình mô phỏng (simulator) gồm 4 phần: Cảnh (vật thể, bố trí), Vật lý (tính chuyển động), Cảm biến (tạo quan sát), Điều khiển (phát lệnh). 'Lệnh làm cảnh thay đổi, nên số đo tiếp theo cũng đổi: vòng phản hồi (feedback loop).'"
+   },
+   {
+    "name": "Vai trò với ba loại hệ thống",
+    "explain": "Xe tự lái: trình mô phỏng đóng vai con đường — trình → ảnh đường → bộ lái → lệnh lái/phanh → cảnh mới (CARLA). Robot: đóng vai cơ thể và mặt đất — trình → góc khớp, độ nghiêng → bộ điều khiển → lệnh khớp → bước tiếp (Isaac Sim, Spot). Thị giác máy tính: tạo ảnh CÓ SẴN ĐÁP ÁN — trình → ảnh và nhãn → luyện mô hình nhận diện → kiểm trên ảnh thật (trình tự dựng cảnh nên biết sẵn đáp án)."
+   },
+   {
+    "name": "Bốn trình mô phỏng",
+    "explain": "Isaac Sim (NVIDIA, xây trên Omniverse, cảnh bằng OpenUSD; Replicator sinh ảnh kèm nhãn — khung chữ nhật hoặc mặt nạ); CARLA (xe tự lái trong giao thông, gắn camera/LiDAR lên xe ảo, đặt kịch bản — 'một xe khác bất ngờ nhập làn'); MuJoCo (vật lý của khớp và tiếp xúc — chạy thử lại một bộ điều khiển làm ở nơi khác, ví dụ Unitree G1); Gazebo (chạy cùng phần mềm robot). Khác: Genesis (nhiều vật liệu), Webots (robot di động)."
+   },
+   {
+    "name": "Huấn luyện song song + domain randomization",
+    "explain": "Isaac Lab nhân môi trường thành nhiều bản chạy cùng lúc — với G1: 'mỗi bản được giao lệnh đi, độ bám sàn, khối lượng thân khác nhau và thỉnh thoảng bị đẩy'. MicroDuck (25 cm, <800 g): luyện khi 'đổi điện áp pin, ma sát trong động cơ và độ trễ (latency): khoảng thời gian từ lúc gửi lệnh đến lúc động cơ làm theo' — máy nhỏ ngã ít hại, thử ngay trên bàn."
+   },
+   {
+    "name": "Sim2Real gap — 5 nguồn chênh",
+    "explain": "(1) Vật lý lệch: sàn ảo bám hơn sàn thật → bước đi học được trượt ngoài đời; khối lượng/cách động cơ làm lệnh sai. (2) Hình ảnh khác: 'Vật lý có đúng thì ảnh vẫn có thể khác' — nền, độ bóng, ánh sáng → mô hình nhận diện học ảnh ảo dễ nhận sai. (3) Nhiễu và độ trễ. (4) Tiếp xúc và vật mềm: bàn chân lún vào đệm rồi bật lên — sàn cứng không tạo cảm giác đó. (5) Tình huống chưa mô phỏng: 'Từng phần đều đúng vẫn chưa đủ nếu lúc luyện chỉ có đường trống' — gặp lối bị chắn, dừng sai hoặc đi vòng sai."
+   },
+   {
+    "name": "Xử lý từng nguồn gap",
+    "explain": "Hình ảnh: đa dạng hoá ảnh luyện (nhiều ánh sáng, nền); Cosmos Transfer (NVIDIA) vẽ lại cảnh giống thật từ mặt nạ/ảnh độ sâu — 'nhãn phải còn khớp với ảnh mới'. Tiếp xúc mềm: ép mẫu đệm với lực đã biết, ghi độ lún/độ nảy, chỉnh độ cứng + giảm chấn đến khi mô phỏng lún giống mẫu, kiểm với tải khác."
+   },
+   {
+    "name": "Real2Sim — 5 khó khăn",
+    "explain": "(1) Dựng cảnh tốn công → dựng từ nhiều ảnh: NeRF (mạng nơ-ron ghi nhớ cảnh, vẽ góc nhìn mới), Gaussian splatting (ghép cảnh từ nhiều đốm màu 3D mờ, vẽ nhanh hơn). (2) Đẹp nhưng thiếu vật lý. (3) Góc khuất, góc nhìn mới. (4) Phát lại không phản ứng (video không phản hồi lệnh). (5) Tham số khó đo: 'khối lượng, ma sát, độ cứng không nhìn ra được từ ảnh. Phải đo riêng' — kéo vật khối lượng đã biết, ghi lực lúc bắt đầu trượt."
+   }
+  ],
+  "formulas": [],
+  "examples": [
+   "Unitree G1 luyện trong Isaac Lab: nhiều bản môi trường song song, mỗi bản khác lệnh đi, độ bám sàn, khối lượng, thỉnh thoảng bị đẩy.",
+   "MicroDuck: robot vịt 25 cm dưới 800 g, tự đứng dậy sau nhiều kiểu ngã; luyện đổi điện áp pin + ma sát động cơ + độ trễ, rồi xuất controller chạy thử lại trong MuJoCo.",
+   "CARLA: kịch bản 'một xe khác bất ngờ nhập làn'; nhãn ngã tư — xe xanh đậm, người đỏ, mặt đường tím, vỉa hè hồng."
+  ],
+  "pitfalls": [
+   "Tin sàn ảo = sàn thật — bước đi học được có thể trượt ngoài đời (vật lý lệch).",
+   "Học nhận diện chỉ trên ảnh ảo rồi đem ra camera thật — nền/ánh sáng khác làm nhận sai; phải đa dạng hoá ảnh luyện và chấm trên ảnh thật.",
+   "Quên nhiễu/độ trễ động cơ khi luyện — MicroDuck phải đổi cả độ trễ lệnh.",
+   "Mô hình tiếp xúc chỉ có sàn cứng — không tái hiện chân lún vào đệm.",
+   "Chỉ luyện đường trống — gặp lối bị chắn robot dừng sai; cần kịch bản đa dạng.",
+   "Dựng cảnh đẹp từ ảnh nhưng bỏ qua vật lý — 'đẹp nhưng thiếu vật lý'; tham số ma sát/độ cứng phải đo riêng."
+  ],
+  "must_remember": [
+   "Simulator 4 phần: cảnh, vật lý, cảm biến, điều khiển — nối bằng vòng phản hồi.",
+   "Isaac Sim (robot + Replicator nhãn), CARLA (xe + kịch bản), MuJoCo (vật lý khớp — chạy thử lại controller), Gazebo (chạy cùng phần mềm robot).",
+   "Sim2Real gap 5 nguồn: vật lý, hình ảnh, nhiễu/trễ, tiếp xúc mềm, tình huống chưa mô phỏng.",
+   "Real2Sim: NeRF/Gaussian splatting dựng cảnh từ ảnh; tham số vật lý phải đo bằng thực nghiệm.",
+   "Domain randomization: luyện nhiều biến thể (sàn, khối lượng, trễ) để controller bền khi ra thật."
+  ]
+ },
+ {
+  "id": "t4day28",
+  "day": 28,
+  "title": "Closed-Loop Evaluation & Improvement",
+  "source_file": "day13-danh-gia-vong-kin.pdf",
+  "total_pages": 70,
+  "summary": "Evaluation dùng metric trả lời một câu hỏi cụ thể về kết quả. Vòng hở (open loop): đầu ra KHÔNG quay về bộ điều khiển — lệnh theo trình tự đã đặt (máy giặt hẹn giờ, quỹ đạo cố định; đơn giản, rẻ, không tự sửa). Vòng kín (closed loop): phản hồi từ đầu ra điều chỉnh lệnh (điều hoà, tránh người; cần cảm biến). Bốn mức đánh giá: Perception (nhìn/định vị — so nhãn: KITTI depth RMSE, MOT17 IDF1, SLAM ATE/RPE), Policy (dự đoán lệnh — Action MAE so lệnh ghi lại; trajectory error ADE), Task (hoàn thành việc — success rate, thời gian, va chạm; LIBERO, Bench2Drive), System (vận hành — độ trễ, uptime, can thiệp, thông lượng; ros2_tracing, Open-RMF). Vòng hở: lệnh mới KHÔNG đổi khung kế tiếp (nuPlan: hai cách chấm lệch nhau rõ); Task/System bắt buộc vòng kín.",
+  "concepts": [
+   {
+    "name": "Evaluation là gì",
+    "explain": "'Đánh giá (evaluation) dùng chỉ số (metric) để trả lời một câu hỏi cụ thể về kết quả' — ví dụ 'Bao nhiêu lượt đưa đúng kiện vào đúng tủ?' Cùng nhiệm vụ giao kiện, mỗi câu hỏi cần một loại bằng chứng: ảnh ghi sẵn (thấy kiện? — so với nhãn) vs robot đang chạy (giao được? — cảnh thay đổi)."
+   },
+   {
+    "name": "Open loop vs closed loop",
+    "explain": "Open loop: 'đầu ra của hệ không được đưa về bộ điều khiển' — lệnh theo trình tự đã đặt; ví dụ máy giặt hẹn giờ, robot lặp quỹ đạo cố định; ưu điểm đơn giản rẻ, nhược không tự sửa. Closed loop: 'Bộ điều khiển đổi công suất theo nhiệt độ đo được' — điều hoà; robot tránh người, gắp vật; sửa được sai lệch, đổi lại cần cảm biến. 'Lối đông cần vòng kín.'"
+   },
+   {
+    "name": "Bốn mức đánh giá",
+    "explain": "Perception (nhìn và định vị), Policy (dự đoán lệnh), Task (hoàn thành việc), System (duy trì dịch vụ) — 'bốn mức được chấm', mỗi mức trả lời một câu hỏi khác nhau."
+   },
+   {
+    "name": "Perception metrics",
+    "explain": "Depth: KITTI báo sai số RMSE so với phép đo tham chiếu. Tracking: MOT17 báo IDF1 (độ khớp danh tính qua các khung) — 'so danh tính nối qua các khung với nhãn'. SLAM: ATE (sai số toàn quỹ đạo sau căn chỉnh) vs RPE (sai số chuyển động giữa hai mốc tương đối) — 'Ghép mốc thời gian (timestamp) rồi tính sai số bằng evo'."
+   },
+   {
+    "name": "Policy & task metrics",
+    "explain": "Policy: Action MAE — 'lấy trung bình độ lớn chênh lệch giữa lệnh dự đoán và lệnh ghi lại tại cùng mốc' (đơn vị giữ nguyên như lệnh, m/s); trajectory error — ADE 'khoảng cách giữa vị trí dự đoán và vị trí ghi lại ở các mốc tương ứng'. Task: 'Giao đúng kiện, đúng tủ? Metric: success rate, thời gian, va chạm. Cách đo: chạy nhiều lượt. Ví dụ LIBERO, Bench2Drive. Chốt trước tiêu chí thành công của một lượt.'"
+   },
+   {
+    "name": "System metrics",
+    "explain": "'Phục vụ được cả ca? Metric: độ trễ, uptime, can thiệp. Cách đo: log vận hành. Ví dụ ros2_tracing, Open-RMF.' Đội robot: an toàn/can thiệp = số sự kiện mỗi ca; ổn định = thời gian hoạt động, số lỗi; pin = mức pin, tải CPU; thông lượng = kiện mỗi giờ cả đội; hồi quy = chạy lại ca chuẩn."
+   },
+   {
+    "name": "Open-loop evaluation & giới hạn",
+    "explain": "'Dùng dữ liệu cố định: chọn và phát bản ghi → chạy hệ → đối chiếu' (nuScenes, rosbag2; ground truth = nhãn, lệnh ghi lại, hoặc quỹ đạo tham chiếu). Giới hạn: 'Lệnh mới không làm đổi khung kế tiếp — sai lệch lệnh không tích luỹ vào quan sát. Trên nuPlan, chấm vòng hở và vòng kín lệch nhau rõ, không thay thế nhau.'"
+   },
+   {
+    "name": "Ghép 4 mức × 2 vòng",
+    "explain": "Bảng: Perception — vòng hở 'so nhãn', vòng kín 'khi góc nhìn đổi'; Policy — 'lọc nhanh: so lệnh ghi' vs 'xem lỗi có cộng dồn'; Task — vòng hở 'không kết luận được', vòng kín 'BẮT BUỘC'; System — 'đo độ trễ từng khâu' vs 'bắt buộc, khi vận hành'. 'Mức cao cần vòng kín.' 'Không mức nào thay mức khác.'"
+   },
+   {
+    "name": "Đọc benchmark",
+    "explain": "'Đọc giao thức trước khi đọc điểm' — ba nhóm câu hỏi: bài toán và mức chấm · vòng và môi trường · chỉ số và nguồn. 'Cùng tên chỉ số chưa đủ để kết luận hai benchmark tương đương.' LIBERO: 'Task · vòng kín · mô phỏng... chỉ số chính là tỷ lệ lượt thành công' (tay gắp trên bàn thao tác, cùng trạng thái đầu cho mọi phiên bản). Vòng kín trên robot thật: 'Đặt vị trí đầu và điều kiện dừng. Chạy có giám sát. Ghi kết quả, va chạm và can thiệp. Mỗi lượt phải đặt lại hiện trường; luôn có cách dừng khẩn cấp.'"
+   }
+  ],
+  "formulas": [],
+  "examples": [
+   "Nhiệm vụ xuyên suốt: robot bánh xe có tay gắp lấy kiện ở kệ → lối chung → đặt vào tủ — chạy cả trong CARLA và ngoài thật (Auledas ER-FLEX).",
+   "RialTo (MIT, RSS 2024): quét cảnh thao tác thật → tái dựng để luyện trong mô phỏng → đưa kết quả trở lại tay máy — kết nối hai chiều Sim2Real/Real2Sim.",
+   "TRANSIC: chính sách lắp ráp học trong mô phỏng, chỉnh thêm bằng thao tác sửa của người trên robot thật."
+  ],
+  "pitfalls": [
+   "Chấm Task bằng vòng hở — 'không kết luận được' vì lệnh không tác động vào cảnh.",
+   "So hai benchmark chỉ vì cùng tên chỉ số — 'cùng tên chỉ số chưa đủ để kết luận hai benchmark tương đương'.",
+   "Tin điểm vòng hở thay vòng kín — nuPlan: hai cách chấm lệch nhau rõ.",
+   "Đánh giá robot thật không có điều kiện dừng khẩn cấp / không đặt lại hiện trường giữa các lượt.",
+   "Chỉ đo một mức (ví dụ chỉ perception) rồi kết luận robot tốt — 'không mức nào thay mức khác'."
+  ],
+  "must_remember": [
+   "Evaluation = metric trả lời MỘT câu hỏi cụ thể về kết quả.",
+   "Open loop: đầu ra không quay về controller (rẻ, không tự sửa); closed loop: có phản hồi (sửa được, cần cảm biến).",
+   "Bốn mức: Perception → Policy → Task → System; mức cao cần vòng kín.",
+   "Vòng hở dùng quan sát ghi sẵn; lệnh mới không đổi khung kế tiếp — không thay được vòng kín (nuPlan).",
+   "Đọc giao thức benchmark trước khi đọc điểm: bài toán/mức chấm · vòng/môi trường · chỉ số/nguồn."
+  ]
+ }
 ]
