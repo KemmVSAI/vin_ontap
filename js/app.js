@@ -79,7 +79,7 @@ function perLessonOf(ids, isCorrect) {
 /* ---------- Data loading ---------- */
 /* Bump DATA_VER (cùng với ?v= ở index.html) khi đổi questions/kb để trình duyệt
    không dùng bản cache cũ. */
-const DATA_VER = '20261215a';
+const DATA_VER = '20261216a';
 const durl = f => `${f}?v=${DATA_VER}`;
 
 async function loadData() {
